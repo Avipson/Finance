@@ -1,199 +1,173 @@
 import React, { useState, useEffect } from 'react';
 import { PieChart } from './components/PieChart';
-import { BudgetChart } from './components/BudgetChart';
 import {
-  register,
-  login,
   listAccounts,
   createAccount,
   listTransactions,
-  createTransaction,
-  listBudgets,
-  createBudget
+  createTransaction
 } from './api';
 
 export default function App() {
-  // Auth state
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [isLoggedIn, setIsLoggedIn] = useState(!!localStorage.getItem('token'));
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-
-  // Data state
   const [accounts, setAccounts] = useState([]);
   const [transactions, setTransactions] = useState([]);
-  const [budgets, setBudgets] = useState([]);
-  
-  // Form state
-  const [accountName, setAccountName] = useState('');
-  const [selectedAccount, setSelectedAccount] = useState(null);
-  const [amount, setAmount] = useState('');
-  const [note, setNote] = useState('');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filterCategory, setFilterCategory] = useState('');
-  const [isRecurring, setIsRecurring] = useState(false);
-  const [recurringPeriod, setRecurringPeriod] = useState('monthly');
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (isLoggedIn) {
-      refreshData()
-    }
-  }, [isLoggedIn])
+    refreshData();
+  }, []);
 
   async function refreshData() {
-    if (!isLoggedIn) return;
-    
-    setLoading(true);
-    setError(null);
     try {
-      const ac = await listAccounts()
-      setAccounts(ac || [])
-      const tx = await listTransactions()
-      setTransactions(tx || [])
-      const budgets = await listBudgets()
-      setBudgets(budgets || [])
-      if ((ac || []).length && !selectedAccount) {
-        setSelectedAccount((ac || [])[0].id)
-      }
+      setLoading(true);
+      const accountsData = await listAccounts();
+      setAccounts(accountsData || []);
+      const transactionsData = await listTransactions();
+      setTransactions(transactionsData || []);
     } catch (err) {
-      console.error('Error fetching data:', err);
-      setError(err.message || 'Failed to load data');
-      if (err.message?.includes('Unauthorized')) {
-        setIsLoggedIn(false);
-        localStorage.removeItem('token');
-      }
+      setError(err.message);
     } finally {
       setLoading(false);
     }
-  }
-
-  async function handleRegister(e) {
-    e.preventDefault()
-    await register(email, password)
-    await login(email, password)
-    await refreshData()
-  }
-
-  async function handleLogin(e) {
-    e.preventDefault()
-    await login(email, password)
-    await refreshData()
-  }
-
-  async function handleCreateAccount(e) {
-    e.preventDefault()
-    await createAccount(accountName)
-    setAccountName('')
-    await refreshData()
-  }
-
-  async function handleAddTransaction(e) {
-    e.preventDefault()
-    if (!selectedAccount) return
-    await createTransaction({ account_id: selectedAccount, amount: parseFloat(amount), note })
-    setAmount('')
-    setNote('')
-    await refreshData()
-  }
-
-  const grouped = transactions.reduce((acc, t) => {
-    const k = t.category || 'uncategorized'
-    acc[k] = (acc[k] || 0) + (t.amount || 0)
-    return acc
-  }, {})
-
-  if (loading) {
-    return (
-      <div className="app">
-        <header>
-          <h1>Finance Tracker</h1>
-        </header>
-        <div className="loading">Loading...</div>
-      </div>
-    );
   }
 
   return (
     <div className="app">
       <header>
         <h1>Finance Tracker</h1>
-        {isLoggedIn && (
-          <button onClick={() => {
-            localStorage.removeItem('token');
-            setIsLoggedIn(false);
-          }}>Logout</button>
-        )}
       </header>
 
-      {error && (
-        <div className="error">
-          {error}
+      {error && <div className="error" style={{ color: 'red', padding: '10px' }}>{error}</div>}
+      {loading && <div className="loading" style={{ padding: '10px' }}>Loading...</div>}
+
+      <main style={{ padding: '20px' }}>
+        <div className="dashboard">
+          <section className="accounts" style={{ marginBottom: '30px' }}>
+            <h2>Accounts</h2>
+            <form onSubmit={async (e) => {
+              e.preventDefault();
+              const name = e.target.accountName.value;
+              try {
+                setLoading(true);
+                await createAccount(name);
+                e.target.accountName.value = '';
+                await refreshData();
+              } catch (err) {
+                setError(err.message);
+              } finally {
+                setLoading(false);
+              }
+            }} style={{ marginBottom: '20px' }}>
+              <input 
+                name="accountName" 
+                placeholder="New account name" 
+                required 
+                style={{ padding: '8px', marginRight: '10px' }}
+              />
+              <button type="submit" style={{ padding: '8px 16px' }}>Create Account</button>
+            </form>
+            <ul className="account-list" style={{ listStyle: 'none', padding: 0 }}>
+              {accounts.map(account => (
+                <li key={account.id} style={{ padding: '10px', border: '1px solid #ddd', marginBottom: '5px' }}>
+                  {account.name} - Balance: ${account.balance?.toFixed(2) || '0.00'}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="transactions" style={{ marginBottom: '30px' }}>
+            <h2>Recent Transactions</h2>
+            <form onSubmit={async (e) => {
+              e.preventDefault();
+              const formData = new FormData(e.target);
+              try {
+                setLoading(true);
+                await createTransaction({
+                  account_id: parseInt(formData.get('account')),
+                  amount: parseFloat(formData.get('amount')),
+                  note: formData.get('note')
+                });
+                e.target.reset();
+                await refreshData();
+              } catch (err) {
+                setError(err.message);
+              } finally {
+                setLoading(false);
+              }
+            }} style={{ marginBottom: '20px' }}>
+              <select 
+                name="account" 
+                required 
+                style={{ padding: '8px', marginRight: '10px' }}
+              >
+                <option value="">Select Account</option>
+                {accounts.map(account => (
+                  <option key={account.id} value={account.id}>{account.name}</option>
+                ))}
+              </select>
+              <input 
+                name="amount" 
+                type="number" 
+                step="0.01" 
+                placeholder="Amount" 
+                required 
+                style={{ padding: '8px', marginRight: '10px' }}
+              />
+              <input 
+                name="note" 
+                placeholder="Description" 
+                required 
+                style={{ padding: '8px', marginRight: '10px' }}
+              />
+              <button type="submit" style={{ padding: '8px 16px' }}>Add Transaction</button>
+            </form>
+            
+            <table className="transaction-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr>
+                  <th style={{ padding: '10px', borderBottom: '2px solid #ddd', textAlign: 'left' }}>Date</th>
+                  <th style={{ padding: '10px', borderBottom: '2px solid #ddd', textAlign: 'left' }}>Account</th>
+                  <th style={{ padding: '10px', borderBottom: '2px solid #ddd', textAlign: 'left' }}>Amount</th>
+                  <th style={{ padding: '10px', borderBottom: '2px solid #ddd', textAlign: 'left' }}>Description</th>
+                  <th style={{ padding: '10px', borderBottom: '2px solid #ddd', textAlign: 'left' }}>Category</th>
+                </tr>
+              </thead>
+              <tbody>
+                {transactions.map(tx => (
+                  <tr key={tx.id}>
+                    <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
+                      {new Date(tx.date).toLocaleDateString()}
+                    </td>
+                    <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
+                      {accounts.find(a => a.id === tx.account_id)?.name}
+                    </td>
+                    <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
+                      ${tx.amount.toFixed(2)}
+                    </td>
+                    <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
+                      {tx.note}
+                    </td>
+                    <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
+                      {tx.category || 'Uncategorized'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+
+          {transactions.length > 0 && (
+            <section className="analytics">
+              <h2>Spending by Category</h2>
+              <PieChart data={transactions.reduce((acc, tx) => {
+                const cat = tx.category || 'Uncategorized';
+                acc[cat] = (acc[cat] || 0) + tx.amount;
+                return acc;
+              }, {})} />
+            </section>
+          )}
         </div>
-      )}
-
-      {!isLoggedIn ? (
-        <section className="auth">
-          <form onSubmit={handleLogin}>
-            <input placeholder="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            <input placeholder="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-            <div className="row">
-              <button type="submit">Login</button>
-              <button onClick={handleRegister} type="button">Register</button>
-            </div>
-          </form>
-        </section>
-      ) : (
-        <div className="authenticated-content">
-
-      <section className="accounts">
-        <h2>Accounts</h2>
-        <form onSubmit={handleCreateAccount} className="row">
-          <input placeholder="Account name" value={accountName} onChange={(e) => setAccountName(e.target.value)} />
-          <button type="submit">Create</button>
-        </form>
-        <ul>
-          {accounts.map(a => (
-            <li key={a.id}>
-              <label>
-                <input type="radio" name="acct" checked={selectedAccount === a.id} onChange={() => setSelectedAccount(a.id)} /> {a.name}
-              </label>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="add-transaction">
-        <h2>Add Expense</h2>
-        <form onSubmit={handleAddTransaction}>
-          <input placeholder="amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          <input placeholder="note/merchant" value={note} onChange={(e) => setNote(e.target.value)} />
-          <button type="submit">Add</button>
-        </form>
-      </section>
-
-      <section className="transactions">
-        <h2>Recent Transactions</h2>
-        <table>
-          <thead>
-            <tr><th>Date</th><th>Account</th><th>Amount</th><th>Category</th><th>Note</th></tr>
-          </thead>
-          <tbody>
-            {transactions.map(t => (
-              <tr key={t.id}><td>{new Date(t.date).toLocaleString()}</td><td>{t.account_id}</td><td>{t.amount}</td><td>{t.category}</td><td>{t.note}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
-      <aside className="summary">
-        <h3>Category Breakdown</h3>
-        <ul>
-          {Object.entries(grouped).map(([k,v]) => (
-            <li key={k}>{k}: {v}</li>
-          ))}
-        </ul>
-      </aside>
+      </main>
     </div>
-  )
+  );
 }
