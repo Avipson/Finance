@@ -4,6 +4,25 @@ const headers = {
   'Content-Type': 'application/json'
 }
 
+export async function listPaymentMethods() {
+  const res = await fetch(`${API_BASE}/transactions/payment-methods`, { headers })
+  return res.json()
+}
+
+export async function createPaymentMethod(data) {
+  const res = await fetch(`${API_BASE}/transactions/payment-methods`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(data)
+  })
+  return res.json()
+}
+
+export async function getCategories() {
+  const res = await fetch(`${API_BASE}/transactions/categories`, { headers })
+  return res.json()
+}
+
 export async function listAccounts() {
   const res = await fetch(`${API_BASE}/accounts/`, { headers })
   return res.json()
