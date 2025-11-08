@@ -77,3 +77,14 @@ def create_transaction(data: TransactionIn):
         session.commit()
         session.refresh(t)
         return t
+
+
+@router.delete("/{transaction_id}")
+def delete_transaction(transaction_id: int):
+    with get_session() as session:
+        t = session.get(Transaction, transaction_id)
+        if not t:
+            raise HTTPException(status_code=404, detail="Transaction not found")
+        session.delete(t)
+        session.commit()
+        return {"ok": True}

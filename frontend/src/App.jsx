@@ -4,13 +4,18 @@ import {
   createAccount,
   listTransactions,
   createTransaction,
+  deleteTransaction,
   listPaymentMethods,
   createPaymentMethod,
   getCategories
 } from './api';
+import PieChart from './components/PieChart';
+import ErrorBoundary from './components/ErrorBoundary';
 import { DEFAULT_CATEGORIES, PAYMENT_METHODS, TRANSACTION_TYPES } from './constants';
 
 export default function App() {
+  console.log('App component rendering');
+
   const [error, setError] = useState(null);
   const [accounts, setAccounts] = useState([]);
   const [transactions, setTransactions] = useState([]);
@@ -19,6 +24,10 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [newCategory, setNewCategory] = useState('');
   const [selectedTransactionType, setSelectedTransactionType] = useState('DEBIT');
+  const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD for date inputs
+  const [view, setView] = useState('overview'); // 'overview' or 'analytics'
+
+  console.log('Current state:', { error, accounts, transactions, loading, view });
 
   useEffect(() => {
     refreshData();
@@ -33,10 +42,12 @@ export default function App() {
         listPaymentMethods(),
         getCategories()
       ]);
-      setAccounts(accountsData || []);
-      setTransactions(transactionsData || []);
-      setPaymentMethods(paymentMethodsData || []);
-      setCategories(categoriesData || DEFAULT_CATEGORIES);
+      setAccounts(accountsData);
+      setTransactions(transactionsData);
+      setPaymentMethods(paymentMethodsData);
+      if (categoriesData?.length > 0) {
+        setCategories(categoriesData);
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -44,31 +55,15 @@ export default function App() {
     }
   }
 
-  async function handleAddPaymentMethod(e) {
-    e.preventDefault();
+  async function deleteTransactionById(id) {
     try {
       setLoading(true);
-      const formData = new FormData(e.target);
-      await createPaymentMethod({
-        method_type: formData.get('methodType'),
-        name: formData.get('methodName'),
-        details: formData.get('methodDetails'),
-        is_default: formData.get('isDefault') === 'true'
-      });
-      e.target.reset();
+      await deleteTransaction(id);
       await refreshData();
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
-    }
-  }
-
-  function handleNewCategory(e) {
-    e.preventDefault();
-    if (newCategory && !categories.includes(newCategory)) {
-      setCategories([...categories, newCategory]);
-      setNewCategory('');
     }
   }
 
@@ -87,28 +82,53 @@ export default function App() {
     }
   }
 
+  async function handleNewCategory(e) {
+    e.preventDefault();
+    if (!newCategory) return;
+    
+    const updatedCategories = [...categories, newCategory];
+    setCategories(updatedCategories);
+    setNewCategory('');
+  }
+
   async function handleCreateTransaction(e) {
     e.preventDefault();
     const formData = new FormData(e.target);
+    const amount = parseFloat(formData.get('amount'));
+    const isDebit = formData.get('transactionType') === 'DEBIT';
+
     try {
       setLoading(true);
-      let amount = parseFloat(formData.get('amount'));
-      // Always make amount negative for DEBIT (default)
-      amount = -Math.abs(amount);
-      
-      const note = formData.get('note');
       await createTransaction({
         account_id: parseInt(formData.get('account')),
-        amount: amount,
-        transaction_type: selectedTransactionType,
-        payment_method_id: parseInt(formData.get('paymentMethod')),
+        amount: isDebit ? -Math.abs(amount) : Math.abs(amount),
+        note: formData.get('note'),
         category: formData.get('category'),
-        note: note || null  // Set to null if empty
+        payment_method_id: parseInt(formData.get('paymentMethod')),
+        date: formData.get('date')
       });
       e.target.reset();
-      // Focus back on the amount input for quick entry
-      const amountInput = e.target.querySelector('input[name="amount"]');
-      if (amountInput) amountInput.focus();
+      await refreshData();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleAddPaymentMethod(e) {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    
+    try {
+      setLoading(true);
+      await createPaymentMethod({
+        method_type: formData.get('methodType'),
+        name: formData.get('methodName'),
+        details: formData.get('methodDetails'),
+        is_default: formData.get('isDefault') === 'true'
+      });
+      e.target.reset();
       await refreshData();
     } catch (err) {
       setError(err.message);
@@ -127,42 +147,89 @@ export default function App() {
       {loading && <div style={{ padding: '10px', marginBottom: '20px' }}>Loading...</div>}
 
       <main>
-        <section style={{ marginBottom: '40px' }}>
-          <h2>Accounts</h2>
-          <form onSubmit={handleCreateAccount} style={{ marginBottom: '20px' }}>
-            <input
-              name="accountName"
-              placeholder="New account name"
-              required
-              style={{ padding: '8px', marginRight: '10px' }}
-            />
-            <button type="submit" style={{ padding: '8px 16px' }}>Create Account</button>
-          </form>
-          <div style={{ display: 'grid', gap: '10px', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))' }}>
-            {accounts.map(account => (
-              <div key={account.id} style={{ 
-                padding: '15px',
-                border: '1px solid #ddd',
-                borderRadius: '4px',
-                backgroundColor: '#f9f9f9'
-              }}>
-                <h3>{account.name}</h3>
-                <p style={{ 
-                  color: (account.balance || 0) >= 0 ? 'green' : 'red',
-                  fontSize: '1.2em'
-                }}>
-                  Balance: ₹{Math.abs(account.balance || 0).toLocaleString('en-IN', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                  })}
-                </p>
-              </div>
-            ))}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button onClick={() => setView('overview')} style={{ padding: '8px 12px', background: view === 'overview' ? '#6c5ce7' : '#eee', color: view === 'overview' ? 'white' : 'black', border: 'none', borderRadius: 6 }}>Overview</button>
+            <button onClick={() => setView('analytics')} style={{ padding: '8px 12px', background: view === 'analytics' ? '#6c5ce7' : '#eee', color: view === 'analytics' ? 'white' : 'black', border: 'none', borderRadius: 6 }}>Analytics</button>
           </div>
-        </section>
+          <div>
+            {/* Overall totals */}
+            <strong style={{ marginRight: 12 }}>Total Spend: </strong>
+            <span style={{ color: 'red', marginRight: 20 }}>₹{transactions.filter(t => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})}</span>
+            <strong style={{ marginRight: 12 }}>Total Credit: </strong>
+            <span style={{ color: 'green' }}>₹{transactions.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})}</span>
+          </div>
+        </div>
 
-        <section style={{ marginBottom: '40px' }}>
-          <h2>Add Transaction</h2>
+        
+
+        {view === 'analytics' && (
+          <section style={{ marginBottom: '40px' }}>
+            <h2>Analytics & Metrics</h2>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '20px' }}>
+              <div style={{ padding: 20, border: '1px solid #ddd', borderRadius: 8 }}>
+                <h3>Total Spend</h3>
+                <div style={{ fontSize: 22, color: 'red' }}>₹{transactions.filter(t => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})}</div>
+              </div>
+              <div style={{ padding: 20, border: '1px solid #ddd', borderRadius: 8 }}>
+                <h3>Total Credit</h3>
+                <div style={{ fontSize: 22, color: 'green' }}>₹{transactions.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})}</div>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+              <div style={{ padding: 20, border: '1px solid #ddd', borderRadius: 8 }}>
+                <h3>Spending by Category</h3>
+                <PieChart data={transactions.filter(t => t.amount < 0).reduce((acc, tx) => { const cat = tx.category || 'Uncategorized'; acc[cat] = (acc[cat] || 0) + Math.abs(tx.amount); return acc; }, {})} />
+              </div>
+              <div style={{ padding: 20, border: '1px solid #ddd', borderRadius: 8 }}>
+                <h3>Quick Metrics</h3>
+                <ul>
+                  <li>Transactions: {transactions.length}</li>
+                  <li>Average Transaction Amount: ₹{(transactions.reduce((s,t)=>s+Math.abs(t.amount),0)/Math.max(transactions.length,1)).toFixed(2)}</li>
+                  <li>Top Category: {(() => { const map = transactions.reduce((acc, tx) => { const c = tx.category || 'Uncategorized'; acc[c] = (acc[c]||0) + Math.abs(tx.amount); return acc; }, {}); const entries = Object.entries(map); if (!entries.length) return 'N/A'; entries.sort((a,b)=>b[1]-a[1]); return entries[0][0]; })()}</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Add Transaction and Recent Transactions sections are only for overview */}
+        {view === 'overview' && (
+          <div>
+            <section style={{ marginBottom: '40px' }}>
+              <h2>Accounts</h2>
+              <form onSubmit={handleCreateAccount} style={{ marginBottom: '20px' }}>
+                <input
+                  name="accountName"
+                  placeholder="New account name"
+                  required
+                  style={{ padding: '8px', marginRight: '10px' }}
+                />
+                <button type="submit" style={{ padding: '8px 16px' }}>Create Account</button>
+              </form>
+              <div style={{ display: 'grid', gap: '10px', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))' }}>
+                {accounts.map(account => {
+                  const accTx = transactions.filter(t => t.account_id === account.id);
+                  const totalSpend = accTx.filter(t => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
+                  const totalCredit = accTx.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0);
+                  return (
+                    <div key={account.id} style={{ 
+                      padding: '15px',
+                      border: '1px solid #ddd',
+                      borderRadius: '4px',
+                      backgroundColor: '#f9f9f9'
+                    }}>
+                      <h3>{account.name}</h3>
+                      <p style={{ color: 'red', margin: 0 }}>Total Spend: ₹{totalSpend.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})}</p>
+                      <p style={{ color: 'green', margin: 0 }}>Total Credit: ₹{totalCredit.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+            
+            <h2>Add Transaction</h2>
           <div style={{ display: 'flex', gap: '20px', marginBottom: '30px' }}>
             <form onSubmit={handleAddPaymentMethod} style={{ 
               flex: '1',
@@ -295,6 +362,17 @@ export default function App() {
                 </div>
               </div>
 
+                {/* Date Row (full width) */}
+                <div>
+                  <label style={{ display: 'block', marginBottom: '5px' }}>Date</label>
+                  <input
+                    name="date"
+                    type="date"
+                    defaultValue={today}
+                    style={{ padding: '8px', width: '200px' }}
+                  />
+                </div>
+
               {/* Category and Description Row */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
@@ -337,7 +415,6 @@ export default function App() {
               </button>
             </div>
           </form>
-        </section>
 
         <section>
           <h2>Recent Transactions</h2>
@@ -355,167 +432,31 @@ export default function App() {
               <tbody>
                 {transactions.map(tx => (
                   <tr key={tx.id}>
-                    <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
-                      {new Date(tx.date).toLocaleDateString()}
-                    </td>
-                    <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
-                      {accounts.find(a => a.id === tx.account_id)?.name}
-                    </td>
-                    <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
-                      ${tx.amount.toFixed(2)}
-                    </td>
-                    <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
-                      {tx.note}
-                    </td>
-                    <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
-                      {tx.category || 'Uncategorized'}
-                    </td>
-                  </tr>
+                      <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
+                        {new Date(tx.date).toLocaleDateString()}
+                      </td>
+                      <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
+                        {accounts.find(a => a.id === tx.account_id)?.name}
+                      </td>
+                      <td style={{ padding: '10px', borderBottom: '1px solid #ddd', color: tx.amount >= 0 ? 'green' : 'red' }}>
+                        ₹{Math.abs(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </td>
+                      <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
+                        {tx.note || '-'}
+                      </td>
+                      <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
+                        {tx.category || 'Uncategorized'}
+                      </td>
+                      <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
+                        <button onClick={() => deleteTransactionById(tx.id)} style={{ padding: '6px 10px', background: '#ff6b6b', color: 'white', border: 'none', borderRadius: '4px' }}>Delete</button>
+                      </td>
+                    </tr>
                 ))}
               </tbody>
             </table>
           </div>
         </section>
-      </main>
-    </div>
-  );
-
-  return (
-    <div className="app">
-      <header>
-        <h1>Finance Tracker</h1>
-      </header>
-
-      {error && <div className="error" style={{ color: 'red', padding: '10px' }}>{error}</div>}
-      {loading && <div className="loading" style={{ padding: '10px' }}>Loading...</div>}
-
-      <main style={{ padding: '20px' }}>
-        <div className="dashboard">
-          <section className="accounts" style={{ marginBottom: '30px' }}>
-            <h2>Accounts</h2>
-            <form onSubmit={async (e) => {
-              e.preventDefault();
-              const name = e.target.accountName.value;
-              try {
-                setLoading(true);
-                await createAccount(name);
-                e.target.accountName.value = '';
-                await refreshData();
-              } catch (err) {
-                setError(err.message);
-              } finally {
-                setLoading(false);
-              }
-            }} style={{ marginBottom: '20px' }}>
-              <input 
-                name="accountName" 
-                placeholder="New account name" 
-                required 
-                style={{ padding: '8px', marginRight: '10px' }}
-              />
-              <button type="submit" style={{ padding: '8px 16px' }}>Create Account</button>
-            </form>
-            <ul className="account-list" style={{ listStyle: 'none', padding: 0 }}>
-              {accounts.map(account => (
-                <li key={account.id} style={{ padding: '10px', border: '1px solid #ddd', marginBottom: '5px' }}>
-                  {account.name} - Balance: ${account.balance?.toFixed(2) || '0.00'}
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="transactions" style={{ marginBottom: '30px' }}>
-            <h2>Recent Transactions</h2>
-            <form onSubmit={async (e) => {
-              e.preventDefault();
-              const formData = new FormData(e.target);
-              try {
-                setLoading(true);
-                await createTransaction({
-                  account_id: parseInt(formData.get('account')),
-                  amount: parseFloat(formData.get('amount')),
-                  note: formData.get('note')
-                });
-                e.target.reset();
-                await refreshData();
-              } catch (err) {
-                setError(err.message);
-              } finally {
-                setLoading(false);
-              }
-            }} style={{ marginBottom: '20px' }}>
-              <select 
-                name="account" 
-                required 
-                style={{ padding: '8px', marginRight: '10px' }}
-              >
-                <option value="">Select Account</option>
-                {accounts.map(account => (
-                  <option key={account.id} value={account.id}>{account.name}</option>
-                ))}
-              </select>
-              <input 
-                name="amount" 
-                type="number" 
-                step="0.01" 
-                placeholder="Amount" 
-                required 
-                style={{ padding: '8px', marginRight: '10px' }}
-              />
-              <input 
-                name="note" 
-                placeholder="Description" 
-                required 
-                style={{ padding: '8px', marginRight: '10px' }}
-              />
-              <button type="submit" style={{ padding: '8px 16px' }}>Add Transaction</button>
-            </form>
-            
-            <table className="transaction-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr>
-                  <th style={{ padding: '10px', borderBottom: '2px solid #ddd', textAlign: 'left' }}>Date</th>
-                  <th style={{ padding: '10px', borderBottom: '2px solid #ddd', textAlign: 'left' }}>Account</th>
-                  <th style={{ padding: '10px', borderBottom: '2px solid #ddd', textAlign: 'left' }}>Amount</th>
-                  <th style={{ padding: '10px', borderBottom: '2px solid #ddd', textAlign: 'left' }}>Description</th>
-                  <th style={{ padding: '10px', borderBottom: '2px solid #ddd', textAlign: 'left' }}>Category</th>
-                </tr>
-              </thead>
-              <tbody>
-                {transactions.map(tx => (
-                  <tr key={tx.id}>
-                    <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
-                      {new Date(tx.date).toLocaleDateString()}
-                    </td>
-                    <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
-                      {accounts.find(a => a.id === tx.account_id)?.name}
-                    </td>
-                    <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
-                      ${tx.amount.toFixed(2)}
-                    </td>
-                    <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
-                      {tx.note}
-                    </td>
-                    <td style={{ padding: '10px', borderBottom: '1px solid #ddd' }}>
-                      {tx.category || 'Uncategorized'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-
-          {transactions.length > 0 && (
-            <section className="analytics">
-              <h2>Spending by Category</h2>
-              <PieChart data={transactions.reduce((acc, tx) => {
-                const cat = tx.category || 'Uncategorized';
-                acc[cat] = (acc[cat] || 0) + tx.amount;
-                return acc;
-              }, {})} />
-            </section>
-          )}
-        </div>
+          </div>) }
       </main>
     </div>
   );

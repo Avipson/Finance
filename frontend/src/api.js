@@ -53,6 +53,18 @@ export async function createTransaction(payload) {
   return res.json()
 }
 
+export async function deleteTransaction(transactionId) {
+  const res = await fetch(`${API_BASE}/transactions/${transactionId}`, {
+    method: 'DELETE',
+    headers,
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Delete failed' }))
+    throw new Error(err.detail || 'Delete failed')
+  }
+  return res.json()
+}
+
 export async function listRecurringTransactions() {
   const res = await fetch(`${API_BASE}/transactions/recurring`, { headers })
   return res.json()

@@ -9,7 +9,7 @@ const COLORS = [
   '#ca8a04', '#dc2626', '#c026d3', '#475569'
 ];
 
-export function PieChart({ data }) {
+export default function PieChart({ data }) {
   const chartData = {
     labels: Object.keys(data),
     datasets: [
