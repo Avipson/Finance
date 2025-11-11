@@ -2,9 +2,26 @@ from sqlmodel import Field, SQLModel, create_engine, Session, select
 from typing import Optional, List
 from datetime import datetime
 from constants import PaymentMethod, TransactionType, DEFAULT_CURRENCY, DEFAULT_PAYMENT_METHOD, DEFAULT_TRANSACTION_TYPE
+from config import get_settings
+import logging
+from sqlalchemy.pool import QueuePool
 
-DATABASE_URL = "sqlite:///./data.db"
-engine = create_engine(DATABASE_URL, echo=False)
+settings = get_settings()
+
+# Configure SQLAlchemy engine with connection pooling
+if settings.ENV == "production":
+    engine = create_engine(
+        settings.DATABASE_URL,
+        echo=False,
+        poolclass=QueuePool,
+        pool_size=5,  # Number of permanent connections
+        max_overflow=10,  # Number of connections that can be created above pool_size
+        pool_timeout=30,  # Seconds to wait before giving up on getting a connection
+        pool_recycle=1800,  # Recycle connections after 30 minutes
+        pool_pre_ping=True,  # Ensure connections are alive
+    )
+else:
+    engine = create_engine(settings.DATABASE_URL, echo=False)
 
 class User(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)

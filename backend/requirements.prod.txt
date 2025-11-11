@@ -1,0 +1,14 @@
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+sqlmodel==0.0.12
+psycopg2-binary==2.9.9  # PostgreSQL adapter
+python-jose[cryptography]==3.3.0  # For JWT
+passlib[bcrypt]==1.7.4  # For password hashing
+python-multipart==0.0.6  # For form data
+pydantic-settings==2.1.0  # For settings management
+gunicorn==21.2.0  # Production server
+alembic==1.12.1  # Database migrations
+sentry-sdk==1.32.0  # Error tracking
+python-json-logger==2.0.7  # JSON logging
+redis==5.0.1  # For caching (optional)
+prometheus-client==0.18.0  # For metrics (optional)

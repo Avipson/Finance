@@ -10,8 +10,11 @@ import {
   getCategories
 } from './api';
 import PieChart from './components/PieChart';
+import BarChart from './components/BarChart';
 import ErrorBoundary from './components/ErrorBoundary';
 import { DEFAULT_CATEGORIES, PAYMENT_METHODS, TRANSACTION_TYPES } from './constants';
+import { aggregateTransactionsByGroup, computeAnalyticsMetrics, downloadCSV } from './utils/analytics';
+import { computeGrowthMetrics } from './utils/analytics-growth';
 
 export default function App() {
   console.log('App component rendering');
@@ -24,8 +27,15 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [newCategory, setNewCategory] = useState('');
   const [selectedTransactionType, setSelectedTransactionType] = useState('DEBIT');
+  const [hasExplicitSign, setHasExplicitSign] = useState(false);
+  const [amountValue, setAmountValue] = useState('');
   const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD for date inputs
   const [view, setView] = useState('overview'); // 'overview' or 'analytics'
+  const [analyticsGroupBy, setAnalyticsGroupBy] = useState('category'); // 'category' | 'month' | 'payment'
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [topN, setTopN] = useState(5);
+  const [chartType, setChartType] = useState('pie'); // 'pie' or 'bar'
 
   console.log('Current state:', { error, accounts, transactions, loading, view });
 
@@ -93,20 +103,33 @@ export default function App() {
 
   async function handleCreateTransaction(e) {
     e.preventDefault();
-    const formData = new FormData(e.target);
-    const amount = parseFloat(formData.get('amount'));
-    const isDebit = formData.get('transactionType') === 'DEBIT';
+    const amount = parseFloat(amountValue.replace(/^[+-]/, '')); // Remove sign for parsing
+    
+    // Determine transaction type based on explicit sign or selected type
+    let finalAmount;
+    if (amountValue.startsWith('+')) {
+      finalAmount = Math.abs(amount); // Credit: positive amount
+      setSelectedTransactionType('CREDIT');
+    } else if (amountValue.startsWith('-')) {
+      finalAmount = -Math.abs(amount); // Debit: negative amount
+      setSelectedTransactionType('DEBIT');
+    } else {
+      // No sign: use transaction type dropdown
+      finalAmount = selectedTransactionType === 'DEBIT' ? -Math.abs(amount) : Math.abs(amount);
+    }
 
     try {
       setLoading(true);
+      const formData = new FormData(e.target);
       await createTransaction({
         account_id: parseInt(formData.get('account')),
-        amount: isDebit ? -Math.abs(amount) : Math.abs(amount),
+        amount: finalAmount,
         note: formData.get('note'),
         category: formData.get('category'),
         payment_method_id: parseInt(formData.get('paymentMethod')),
         date: formData.get('date')
       });
+      setAmountValue('');
       e.target.reset();
       await refreshData();
     } catch (err) {
@@ -177,20 +200,139 @@ export default function App() {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-              <div style={{ padding: 20, border: '1px solid #ddd', borderRadius: 8 }}>
-                <h3>Spending by Category</h3>
-                <PieChart data={transactions.filter(t => t.amount < 0).reduce((acc, tx) => { const cat = tx.category || 'Uncategorized'; acc[cat] = (acc[cat] || 0) + Math.abs(tx.amount); return acc; }, {})} />
+              {/* Controls to switch grouping */}
+              <div style={{ marginBottom: 16 }}>
+                <label style={{ marginRight: 8 }}>Group by:</label>
+                <select value={analyticsGroupBy} onChange={(e) => setAnalyticsGroupBy(e.target.value)} style={{ padding: '6px' }}>
+                  <option value="category">Category</option>
+                  <option value="month">Month</option>
+                  <option value="payment">Payment Method</option>
+                </select>
               </div>
-              <div style={{ padding: 20, border: '1px solid #ddd', borderRadius: 8 }}>
-                <h3>Quick Metrics</h3>
-                <ul>
-                  <li>Transactions: {transactions.length}</li>
-                  <li>Average Transaction Amount: ₹{(transactions.reduce((s,t)=>s+Math.abs(t.amount),0)/Math.max(transactions.length,1)).toFixed(2)}</li>
-                  <li>Top Category: {(() => { const map = transactions.reduce((acc, tx) => { const c = tx.category || 'Uncategorized'; acc[c] = (acc[c]||0) + Math.abs(tx.amount); return acc; }, {}); const entries = Object.entries(map); if (!entries.length) return 'N/A'; entries.sort((a,b)=>b[1]-a[1]); return entries[0][0]; })()}</li>
-                </ul>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+                <div style={{ padding: 20, border: '1px solid #ddd', borderRadius: 8 }}>
+                  <h3>Distribution ({analyticsGroupBy === 'category' ? 'Category' : analyticsGroupBy === 'month' ? 'Month' : 'Payment Method'})</h3>
+                  {/* compute aggregated data based on selection */}
+                  <PieChart data={(() => {
+                    try {
+                      if (analyticsGroupBy === 'month') {
+                        return transactions.filter(t => t.amount < 0).reduce((acc, tx) => {
+                          const m = new Date(tx.date).toISOString().slice(0,7); // YYYY-MM
+                          acc[m] = (acc[m] || 0) + Math.abs(tx.amount);
+                          return acc;
+                        }, {});
+                      }
+                      if (analyticsGroupBy === 'payment') {
+                        return transactions.filter(t => t.amount < 0).reduce((acc, tx) => {
+                          const pm = paymentMethods.find(m => m.id === tx.payment_method_id)?.name || `Method ${tx.payment_method_id}`;
+                          acc[pm] = (acc[pm] || 0) + Math.abs(tx.amount);
+                          return acc;
+                        }, {});
+                      }
+                      // default: category
+                      return transactions.filter(t => t.amount < 0).reduce((acc, tx) => { const cat = tx.category || 'Uncategorized'; acc[cat] = (acc[cat] || 0) + Math.abs(tx.amount); return acc; }, {});
+                    } catch (err) {
+                      console.error('Error aggregating analytics data:', err);
+                      return {};
+                    }
+                  })()} />
+                </div>
+
+                <div style={{ padding: 20, border: '1px solid #ddd', borderRadius: 8 }}>
+                  <h3>Insights & Trends</h3>
+                  {(() => {
+                    const metrics = computeAnalyticsMetrics(transactions, paymentMethods, { startDate, endDate });
+                    const growthMetrics = computeGrowthMetrics(transactions, paymentMethods, { startDate, endDate });
+                    
+                    const formatChange = (change, percentage) => {
+                      const color = change >= 0 ? '#22c55e' : '#ef4444';
+                      const symbol = change >= 0 ? '↑' : '↓';
+                      return (
+                        <span style={{ color }}>
+                          {symbol} ₹{Math.abs(change).toLocaleString('en-IN', {minimumFractionDigits:2})} ({Math.abs(percentage).toFixed(1)}%)
+                        </span>
+                      );
+                    };
+
+                    return (
+                      <div>
+                        <div style={{ marginBottom: 24 }}>
+                          <h4 style={{ marginBottom: 12, color: '#475569' }}>Summary</h4>
+                          <ul style={{ listStyleType: 'none', padding: 0, margin: 0 }}>
+                            <li style={{ marginBottom: 8 }}>
+                              <strong>Total Spend:</strong> ₹{metrics.totalSpend.toLocaleString('en-IN', {minimumFractionDigits:2})}
+                            </li>
+                            <li style={{ marginBottom: 8 }}>
+                              <strong>Monthly Average:</strong> ₹{metrics.avgPerMonth.toLocaleString('en-IN', {minimumFractionDigits:2})}
+                            </li>
+                            <li style={{ marginBottom: 8 }}>
+                              <strong>Transactions:</strong> {metrics.transactionCount}
+                            </li>
+                          </ul>
+                        </div>
+
+                        <div style={{ marginBottom: 24 }}>
+                          <h4 style={{ marginBottom: 12, color: '#475569' }}>Top Spends</h4>
+                          <ul style={{ listStyleType: 'none', padding: 0, margin: 0 }}>
+                            <li style={{ marginBottom: 8 }}>
+                              <strong>Top Category:</strong> {metrics.topCategory}
+                            </li>
+                            <li style={{ marginBottom: 8 }}>
+                              <strong>Top Payment:</strong> {metrics.topPayment}
+                            </li>
+                            <li style={{ marginBottom: 8 }}>
+                              <strong>Peak Month:</strong> {metrics.highestMonth}
+                            </li>
+                          </ul>
+                        </div>
+
+                        {growthMetrics.maxIncrease.month && (
+                          <div style={{ marginBottom: 24 }}>
+                            <h4 style={{ marginBottom: 12, color: '#475569' }}>Month-over-Month Changes</h4>
+                            <ul style={{ listStyleType: 'none', padding: 0, margin: 0 }}>
+                              <li style={{ marginBottom: 8 }}>
+                                <strong>Largest Increase:</strong>{' '}
+                                {formatChange(growthMetrics.maxIncrease.amount, growthMetrics.maxIncrease.percentage)}
+                                <div style={{ fontSize: '0.9em', color: '#64748b', marginLeft: 20 }}>
+                                  {growthMetrics.maxIncrease.month}
+                                </div>
+                              </li>
+                              <li style={{ marginBottom: 8 }}>
+                                <strong>Largest Decrease:</strong>{' '}
+                                {formatChange(growthMetrics.maxDecrease.amount, growthMetrics.maxDecrease.percentage)}
+                                <div style={{ fontSize: '0.9em', color: '#64748b', marginLeft: 20 }}>
+                                  {growthMetrics.maxDecrease.month}
+                                </div>
+                              </li>
+                            </ul>
+                          </div>
+                        )}
+
+                        <div>
+                          <h4 style={{ marginBottom: 12, color: '#475569' }}>Spending Patterns</h4>
+                          <ul style={{ listStyleType: 'none', padding: 0, margin: 0 }}>
+                            <li style={{ marginBottom: 8 }}>
+                              <strong>Weekday Avg:</strong> ₹{growthMetrics.patterns.avgWeekdaySpend.toLocaleString('en-IN', {minimumFractionDigits:2})}
+                            </li>
+                            <li style={{ marginBottom: 8 }}>
+                              <strong>Weekend Avg:</strong> ₹{growthMetrics.patterns.avgWeekendSpend.toLocaleString('en-IN', {minimumFractionDigits:2})}
+                            </li>
+                            {Object.entries(growthMetrics.categoryGrowth).map(([category, data]) => (
+                              data.avgMonthlyGrowth !== 0 && (
+                                <li key={category} style={{ marginBottom: 8 }}>
+                                  <strong>{category}:</strong>{' '}
+                                  {formatChange(0, data.avgMonthlyGrowth)} /month
+                                </li>
+                              )
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
               </div>
-            </div>
           </section>
         )}
 
@@ -306,21 +448,45 @@ export default function App() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', marginBottom: '5px' }}>Amount</label>
+                  <label style={{ display: 'block', marginBottom: '5px' }}>
+                    Amount
+                    <span style={{ fontSize: '0.8em', color: '#64748b', marginLeft: '8px' }}>
+                      (Use +/- for credit/debit)
+                    </span>
+                  </label>
                   <div style={{ display: 'flex', alignItems: 'center' }}>
                     <span style={{ padding: '8px', backgroundColor: '#f0f0f0', borderRadius: '4px 0 0 4px' }}>₹</span>
                     <input
                       name="amount"
-                      type="number"
-                      step="0.01"
-                      placeholder="Amount"
+                      type="text"
+                      pattern="[+-]?[0-9]*\.?[0-9]+"
+                      placeholder="Enter amount (e.g., -2000 or +1500)"
                       required
                       autoFocus
+                      value={amountValue}
+                      onChange={(e) => {
+                        const val = e.target.value.trim();
+                        setAmountValue(val);
+                        // Handle sign changes and transaction type
+                        if (val.startsWith('+')) {
+                          setSelectedTransactionType('CREDIT');
+                          setHasExplicitSign(true);
+                        } else if (val.startsWith('-')) {
+                          setSelectedTransactionType('DEBIT');
+                          setHasExplicitSign(true);
+                        } else if (val !== '') {
+                          setSelectedTransactionType('DEBIT'); // Default to debit for values without signs
+                          setHasExplicitSign(false);
+                        }
+                      }}
                       style={{ 
                         padding: '8px',
                         flex: 1,
                         borderRadius: '0 4px 4px 0',
-                        border: '1px solid #ccc'
+                        border: '1px solid #ccc',
+                        backgroundColor: amountValue.startsWith('+') ? '#f0fdf4' : 
+                                      amountValue.startsWith('-') ? '#fef2f2' : 
+                                      '#fff'
                       }}
                     />
                   </div>
@@ -330,13 +496,25 @@ export default function App() {
               {/* Transaction Type and Payment Method Row */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
-                  <label style={{ display: 'block', marginBottom: '5px' }}>Transaction Type</label>
+                  <label style={{ display: 'block', marginBottom: '5px' }}>
+                    Transaction Type
+                    <span style={{ fontSize: '0.8em', color: '#64748b', marginLeft: '8px' }}>
+                      (Auto-updates with +/-)</span>
+                  </label>
                   <select 
                     value={selectedTransactionType}
                     onChange={(e) => setSelectedTransactionType(e.target.value)}
                     name="transactionType"
-                    style={{ padding: '8px', width: '100%' }}
-                    defaultValue="DEBIT"
+                    style={{ 
+                      padding: '8px', 
+                      width: '100%',
+                      backgroundColor: selectedTransactionType === 'CREDIT' ? '#dcfce7' : '#fee2e2',
+                      color: selectedTransactionType === 'CREDIT' ? '#166534' : '#991b1b',
+                      border: `1px solid ${selectedTransactionType === 'CREDIT' ? '#bbf7d0' : '#fecaca'}`,
+                      opacity: hasExplicitSign ? 0.7 : 1,
+                      cursor: hasExplicitSign ? 'not-allowed' : 'pointer'
+                    }}
+                    disabled={hasExplicitSign}
                   >
                     {Object.entries(TRANSACTION_TYPES).map(([key, label]) => (
                       <option key={key} value={key}>{label}</option>
