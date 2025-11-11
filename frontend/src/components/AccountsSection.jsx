@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function AccountsSection({ accounts, transactions, onCreateAccount }) {
+export default function AccountsSection({ accounts, transactions, onCreateAccount, onDeleteAccount }) {
   return (
     <section className="mb-4">
       <div className="card shadow glass-card">
@@ -50,7 +50,21 @@ export default function AccountsSection({ accounts, transactions, onCreateAccoun
                   <div 
                     className="card h-100 border-0 shadow-lg glass-card" 
                   >
-                    <div className="card-body" style={{ color: '#1e293b' }}>
+                    <div className="card-body" style={{ color: '#1e293b', position: 'relative' }}>
+                      <button
+                        onClick={() => onDeleteAccount(account.id, account.name)}
+                        className="btn btn-sm btn-outline-danger"
+                        style={{
+                          position: 'absolute',
+                          top: '12px',
+                          right: '12px',
+                          borderRadius: '8px',
+                          padding: '4px 8px'
+                        }}
+                        title="Delete account"
+                      >
+                        <i className="bi bi-trash"></i>
+                      </button>
                       <h5 className="d-flex align-items-center gap-2 mb-3 fw-bold" style={{ color: '#1e293b' }}>
                         <i className="bi bi-credit-card-2-front" style={{ color: '#6366f1' }}></i>
                         {account.name}

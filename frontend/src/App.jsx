@@ -9,7 +9,6 @@ import {
   createPaymentMethod,
   getCategories
 } from './api';
-import Header from './components/Header';
 import AccountsSection from './components/AccountsSection';
 import TransactionForm from './components/TransactionForm';
 import TransactionsTable from './components/TransactionsTable';
@@ -86,6 +85,24 @@ export default function App() {
     }
   }
 
+  async function handleDeleteAccount(accountId, accountName) {
+    if (window.confirm(`Are you sure you want to delete "${accountName}"?\n\nAll transactions associated with this account will remain but won't be linked to any account.`)) {
+      try {
+        setLoading(true);
+        // Call delete API (we need to add this to api.js)
+        const response = await fetch(`http://127.0.0.1:8000/accounts/${accountId}`, {
+          method: 'DELETE',
+        });
+        if (!response.ok) throw new Error('Failed to delete account');
+        await refreshData();
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+  }
+
   async function handleNewCategory(e) {
     e.preventDefault();
     if (!newCategory) return;
@@ -151,9 +168,6 @@ export default function App() {
     }
   }
 
-  const totalSpend = transactions.filter(t => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
-  const totalCredit = transactions.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0);
-
   return (
     <div 
       className="min-vh-100" 
@@ -163,9 +177,57 @@ export default function App() {
         animation: 'gradientShift 15s ease infinite'
       }}
     >
-      <div className="container-fluid py-4 px-3 px-md-4">
+      <div className="container py-4" style={{ maxWidth: '1400px' }}>
         
-        <Header totalSpend={totalSpend} totalCredit={totalCredit} />
+        {/* Integrated Header with Navigation */}
+        <div className="mb-4 d-flex justify-content-between align-items-center">
+          <div className="d-flex align-items-center gap-3">
+            <div 
+              className="d-flex align-items-center justify-content-center"
+              style={{ 
+                width: '48px', 
+                height: '48px',
+                borderRadius: '12px',
+                background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+                boxShadow: '0 4px 12px rgba(99, 102, 241, 0.3)'
+              }}
+            >
+              <i className="bi bi-wallet2 fs-4 text-white"></i>
+            </div>
+            <h3 
+              className="mb-0 fw-bold" 
+              style={{ 
+                background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                backgroundClip: 'text',
+                fontSize: '28px',
+                letterSpacing: '-0.5px'
+              }}
+            >
+              Finance Tracker
+            </h3>
+          </div>
+          
+          <div className="d-flex gap-2">
+            <button 
+              className={`btn ${view === 'overview' ? 'btn-primary' : 'btn-outline-secondary'}`}
+              onClick={() => setView('overview')}
+              style={{ borderRadius: '10px', fontWeight: '600' }}
+            >
+              <i className="bi bi-grid-3x3-gap me-2"></i>
+              Overview
+            </button>
+            <button 
+              className={`btn ${view === 'analytics' ? 'btn-primary' : 'btn-outline-secondary'}`}
+              onClick={() => setView('analytics')}
+              style={{ borderRadius: '10px', fontWeight: '600' }}
+            >
+              <i className="bi bi-graph-up me-2"></i>
+              Analytics
+            </button>
+          </div>
+        </div>
 
         {error && (
           <div className="alert alert-danger alert-dismissible fade show shadow" role="alert">
@@ -184,31 +246,6 @@ export default function App() {
           </div>
         )}
 
-        <div className="mb-4">
-          <ul className="nav nav-pills nav-fill shadow-sm glass-card" style={{ borderRadius: '12px', padding: '8px' }}>
-            <li className="nav-item">
-              <button 
-                className={`nav-link ${view === 'overview' ? 'active' : ''}`}
-                onClick={() => setView('overview')}
-                style={{ borderRadius: '8px', fontWeight: '600' }}
-              >
-                <i className="bi bi-grid-3x3-gap me-2"></i>
-                Overview
-              </button>
-            </li>
-            <li className="nav-item">
-              <button 
-                className={`nav-link ${view === 'analytics' ? 'active' : ''}`}
-                onClick={() => setView('analytics')}
-                style={{ borderRadius: '8px', fontWeight: '600' }}
-              >
-                <i className="bi bi-graph-up me-2"></i>
-                Analytics
-              </button>
-            </li>
-          </ul>
-        </div>
-
         <main>
           {view === 'overview' && (
             <>
@@ -216,6 +253,7 @@ export default function App() {
                 accounts={accounts}
                 transactions={transactions}
                 onCreateAccount={handleCreateAccount}
+                onDeleteAccount={handleDeleteAccount}
               />
 
               <TransactionForm
