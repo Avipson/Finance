@@ -31,6 +31,7 @@ export default function App() {
   const [analyticsGroupBy, setAnalyticsGroupBy] = useState('category');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [statementData, setStatementData] = useState(null);
 
   useEffect(() => {
     refreshData();
@@ -226,6 +227,14 @@ export default function App() {
               <i className="bi bi-graph-up me-2"></i>
               Analytics
             </button>
+            <button 
+              className={`btn ${view === 'statements' ? 'btn-primary' : 'btn-outline-secondary'}`}
+              onClick={() => setView('statements')}
+              style={{ borderRadius: '10px', fontWeight: '600' }}
+            >
+              <i className="bi bi-file-earmark-arrow-up me-2"></i>
+              Statements
+            </button>
           </div>
         </div>
 
@@ -291,6 +300,282 @@ export default function App() {
               startDate={startDate}
               endDate={endDate}
             />
+          )}
+
+          {view === 'statements' && (
+            <div className="card shadow glass-card">
+              <div className="card-body">
+                <h2 className="mb-4 fw-bold" style={{ color: '#1e293b' }}>
+                  <i className="bi bi-file-earmark-arrow-up me-2" style={{ color: '#6366f1' }}></i>
+                  Bank Statements
+                </h2>
+                
+                <div className="border rounded p-4 text-center" style={{ borderStyle: 'dashed', borderColor: '#6366f1' }}>
+                  <input 
+                    type="file" 
+                    id="statement-upload" 
+                    className="d-none" 
+                    accept=".pdf,.csv,.xlsx,.xls"
+                    onChange={async (e) => {
+                      const file = e.target.files[0];
+                      if (!file) return;
+                      
+                      try {
+                        setLoading(true);
+                        const formData = new FormData();
+                        formData.append('file', file);
+                        
+                        const response = await fetch('http://localhost:8000/api/statements/upload', {
+                          method: 'POST',
+                          body: formData
+                        });
+                        
+                        if (!response.ok) throw new Error('Upload failed');
+                        const data = await response.json();
+                        console.log('Processed statement:', data);
+                        
+                        // Store the processed data for display
+                        setStatementData(data);
+                        
+                        // Show success message with transaction count
+                        alert(`Statement processed successfully! Found ${data.transactions_count} transactions.`);
+                      } catch (err) {
+                        setError(err.message);
+                      } finally {
+                        setLoading(false);
+                        e.target.value = ''; // Reset input
+                      }
+                    }}
+                  />
+                  <label 
+                    htmlFor="statement-upload" 
+                    className="btn btn-lg btn-outline-primary w-100"
+                    style={{ cursor: 'pointer', borderRadius: '12px' }}
+                  >
+                    <i className="bi bi-cloud-arrow-up fs-1 mb-2 d-block" style={{ color: '#6366f1' }}></i>
+                    <strong>Upload Bank Statement</strong>
+                    <p className="small text-muted mt-2 mb-0">
+                      Supported formats: PDF, CSV, Excel (.xlsx, .xls)
+                    </p>
+                    <p className="small text-muted mb-0">
+                      AI will automatically categorize and analyze your transactions
+                    </p>
+                  </label>
+                </div>
+
+                <div className="mt-4">
+                  <h5 className="fw-semibold mb-3" style={{ color: '#1e293b' }}>
+                    <i className="bi bi-lightbulb me-2" style={{ color: '#f59e0b' }}></i>
+                    What happens after upload?
+                  </h5>
+                  <div className="row g-3">
+                    <div className="col-md-4">
+                      <div className="text-center p-3">
+                        <i className="bi bi-file-text fs-2 mb-2" style={{ color: '#6366f1' }}></i>
+                        <h6 className="fw-semibold">Parse Statement</h6>
+                        <small className="text-muted">Extract transaction data from your file</small>
+                      </div>
+                    </div>
+                    <div className="col-md-4">
+                      <div className="text-center p-3">
+                        <i className="bi bi-robot fs-2 mb-2" style={{ color: '#10b981' }}></i>
+                        <h6 className="fw-semibold">AI Categorization</h6>
+                        <small className="text-muted">Smart categorization using LLM</small>
+                      </div>
+                    </div>
+                    <div className="col-md-4">
+                      <div className="text-center p-3">
+                        <i className="bi bi-graph-up fs-2 mb-2" style={{ color: '#ec4899' }}></i>
+                        <h6 className="fw-semibold">Generate Insights</h6>
+                        <small className="text-muted">Get spending patterns and trends</small>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Display processed statement results */}
+                {statementData && (
+                  <div className="mt-4">
+                    <div className="card shadow">
+                      <div className="card-body">
+                        <div className="d-flex justify-content-between align-items-center mb-3">
+                          <h4 className="mb-0 fw-bold" style={{ color: '#1e293b' }}>
+                            <i className="bi bi-check-circle-fill me-2" style={{ color: '#10b981' }}></i>
+                            Processing Results
+                          </h4>
+                          <div className="d-flex gap-2">
+                            <button 
+                              className="btn btn-outline-primary"
+                              onClick={() => {
+                                const dataStr = JSON.stringify(statementData, null, 2);
+                                const dataBlob = new Blob([dataStr], {type: 'application/json'});
+                                const url = URL.createObjectURL(dataBlob);
+                                const link = document.createElement('a');
+                                link.href = url;
+                                link.download = 'processed-statement.json';
+                                link.click();
+                              }}
+                            >
+                              <i className="bi bi-download me-2"></i>
+                              Export JSON
+                            </button>
+                            <button 
+                              className="btn btn-primary"
+                              onClick={async () => {
+                                try {
+                                  setLoading(true);
+                                  // TODO: Add API call to save transactions to database
+                                  alert('Feature coming soon: Save to database');
+                                } catch (err) {
+                                  setError(err.message);
+                                } finally {
+                                  setLoading(false);
+                                }
+                              }}
+                            >
+                              <i className="bi bi-database-add me-2"></i>
+                              Save to Database
+                            </button>
+                          </div>
+                        </div>
+                        
+                        <div className="row g-3 mb-4">
+                          <div className="col-md-3">
+                            <div className="text-center p-3 bg-light rounded">
+                              <h5 className="fw-bold text-primary">{statementData.transactions_count}</h5>
+                              <small className="text-muted">Transactions Found</small>
+                            </div>
+                          </div>
+                          <div className="col-md-3">
+                            <div className="text-center p-3 bg-light rounded">
+                              <h5 className="fw-bold text-success">
+                                ₹{Math.abs(statementData.insights?.total_credit || 0).toLocaleString()}
+                              </h5>
+                              <small className="text-muted">Total Credits</small>
+                            </div>
+                          </div>
+                          <div className="col-md-3">
+                            <div className="text-center p-3 bg-light rounded">
+                              <h5 className="fw-bold text-danger">
+                                ₹{Math.abs(statementData.insights?.total_spend || 0).toLocaleString()}
+                              </h5>
+                              <small className="text-muted">Total Spending</small>
+                            </div>
+                          </div>
+                          <div className="col-md-3">
+                            <div className="text-center p-3 bg-light rounded">
+                              <h5 className="fw-bold text-info">{statementData.file_type.toUpperCase()}</h5>
+                              <small className="text-muted">File Type</small>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Transactions Table */}
+                        <div className="table-responsive">
+                          <table className="table table-hover">
+                            <thead className="table-light">
+                              <tr>
+                                <th>Date</th>
+                                <th>Description</th>
+                                <th>Category</th>
+                                <th>Payment Method</th>
+                                <th>Amount</th>
+                                <th>Type</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {statementData.transactions?.slice(0, 10).map((txn, index) => (
+                                <tr key={index}>
+                                  <td>{txn.date}</td>
+                                  <td>{txn.description}</td>
+                                  <td>
+                                    <span className="badge bg-secondary">{txn.category}</span>
+                                    {txn.subcategory && (
+                                      <small className="text-muted d-block">{txn.subcategory}</small>
+                                    )}
+                                  </td>
+                                  <td>
+                                    <span className="badge bg-info">{txn.payment_method || 'Other'}</span>
+                                  </td>
+                                  <td className={txn.amount < 0 ? 'text-danger' : 'text-success'}>
+                                    ₹{Math.abs(txn.amount).toLocaleString()}
+                                  </td>
+                                  <td>
+                                    <span className={`badge ${txn.type === 'DEBIT' ? 'bg-danger' : 'bg-success'}`}>
+                                      {txn.type}
+                                    </span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                          {statementData.transactions?.length > 10 && (
+                            <p className="text-muted text-center">
+                              Showing first 10 of {statementData.transactions_count} transactions
+                            </p>
+                          )}
+                        </div>
+
+                        {/* Insights */}
+                        {statementData.insights && (
+                          <div className="mt-4">
+                            <h5 className="fw-semibold mb-3">
+                              <i className="bi bi-lightbulb me-2" style={{ color: '#f59e0b' }}></i>
+                              AI Insights
+                            </h5>
+                            <div className="row g-3">
+                              <div className="col-md-4">
+                                <h6>Top Categories</h6>
+                                <ul className="list-unstyled">
+                                  {Object.entries(statementData.insights.top_categories || {}).slice(0, 5).map(([category, amount]) => (
+                                    <li key={category} className="d-flex justify-content-between">
+                                      <span>{category}</span>
+                                      <span className="text-danger">₹{Math.abs(amount).toLocaleString()}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                              <div className="col-md-4">
+                                <h6>Payment Methods</h6>
+                                <ul className="list-unstyled">
+                                  {(() => {
+                                    const paymentMethods = {};
+                                    statementData.transactions?.forEach(txn => {
+                                      const method = txn.payment_method || 'Other';
+                                      paymentMethods[method] = (paymentMethods[method] || 0) + 1;
+                                    });
+                                    return Object.entries(paymentMethods)
+                                      .sort((a, b) => b[1] - a[1])
+                                      .slice(0, 5)
+                                      .map(([method, count]) => (
+                                        <li key={method} className="d-flex justify-content-between">
+                                          <span>{method.replace('_', ' ')}</span>
+                                          <span className="text-primary">{count} txns</span>
+                                        </li>
+                                      ));
+                                  })()}
+                                </ul>
+                              </div>
+                              <div className="col-md-4">
+                                <h6>Patterns & Insights</h6>
+                                <ul className="list-unstyled">
+                                  {statementData.insights.patterns?.map((pattern, index) => (
+                                    <li key={index} className="text-muted">
+                                      <i className="bi bi-arrow-right me-2"></i>
+                                      {pattern}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           )}
         </main>
       </div>

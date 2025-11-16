@@ -6,7 +6,7 @@ class Settings(BaseSettings):
     ENV: str = os.getenv("ENV", "development")
     DATABASE_URL: str = os.getenv(
         "DATABASE_URL",
-        "sqlite:///./data.db" if os.getenv("ENV") == "development" else "postgresql://user:password@localhost/finance"
+        "sqlite:///./data.db"
     )
     CORS_ORIGINS: list = [
         "http://localhost:5173",  # Development
@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "your-secret-key-for-development")
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    OPENAI_API_KEY: str = os.getenv("OPENAI_API_KEY", "")
     
     class Config:
         env_file = ".env"

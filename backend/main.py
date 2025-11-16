@@ -2,7 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.middleware.gzip import GZipMiddleware
-import models, auth, accounts, transactions
+import models, auth, accounts, transactions, statement_processing
 from config import get_settings
 import time
 import logging
@@ -38,6 +38,7 @@ app.add_middleware(
 app.include_router(auth.router, prefix="/auth")
 app.include_router(accounts.router, prefix="/accounts")
 app.include_router(transactions.router, prefix="/transactions")
+app.include_router(statement_processing.router)
 
 @app.on_event("startup")
 def on_startup():
