@@ -15,6 +15,8 @@ import TransactionsTable from './components/TransactionsTable';
 import AnalyticsSection from './components/AnalyticsSection';
 import { DEFAULT_CATEGORIES } from './constants';
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+
 export default function App() {
   const [error, setError] = useState(null);
   const [accounts, setAccounts] = useState([]);
@@ -325,7 +327,7 @@ export default function App() {
                         const formData = new FormData();
                         formData.append('file', file);
                         
-                        const response = await fetch('http://localhost:8000/api/statements/upload', {
+                        const response = await fetch(`${API_BASE_URL}/api/statements/upload`, {
                           method: 'POST',
                           body: formData
                         });
