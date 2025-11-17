@@ -34,6 +34,10 @@ export default function App() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [statementData, setStatementData] = useState(null);
+  const transactionsList = Array.isArray(statementData?.transactions)
+    ? statementData.transactions
+    : [];
+  const transactionsPreview = transactionsList.slice(0, 10);
 
   useEffect(() => {
     refreshData();
@@ -472,6 +476,11 @@ export default function App() {
                           </div>
                         </div>
 
+                        const transactionsList = Array.isArray(statementData.transactions)
+                          ? statementData.transactions
+                          : [];
+                        const transactionsPreview = transactionsList.slice(0, 10);
+
                         {/* Transactions Table */}
                         <div className="table-responsive">
                           <table className="table table-hover">
@@ -486,7 +495,7 @@ export default function App() {
                               </tr>
                             </thead>
                             <tbody>
-                              {statementData.transactions?.slice(0, 10).map((txn, index) => (
+                              {transactionsPreview.map((txn, index) => (
                                 <tr key={index}>
                                   <td>{txn.date}</td>
                                   <td>{txn.description}</td>
@@ -511,9 +520,9 @@ export default function App() {
                               ))}
                             </tbody>
                           </table>
-                          {statementData.transactions?.length > 10 && (
+                          {transactionsList.length > 10 && (
                             <p className="text-muted text-center">
-                              Showing first 10 of {statementData.transactions_count} transactions
+                              Showing first 10 of {statementData.transactions_count || transactionsList.length} transactions
                             </p>
                           )}
                         </div>

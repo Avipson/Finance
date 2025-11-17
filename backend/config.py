@@ -6,9 +6,9 @@ class Settings(BaseSettings):
     ENV: str = os.getenv("ENV", "development")
     DATABASE_URL: str = os.getenv(
         "DATABASE_URL",
-        "sqlite:///./data.db"
+        "postgresql://finance_db_imzf_user:w26aim4s5t2Sr4JWcDhCwpBk3M7kbDDo@dpg-d4di5v4hg0os73dka940-a.oregon-postgres.render.com/finance_db_imzf"
     )
-    CORS_ORIGINS: list = [
+    CORS_ORIGINS: list = [ 
         "http://localhost:5173",  # Development
         "http://localhost:3000",  # Production build locally
         "https://your-production-domain.com"  # Add your production domain
