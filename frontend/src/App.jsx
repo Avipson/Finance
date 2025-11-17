@@ -38,6 +38,8 @@ export default function App() {
     ? statementData.transactions
     : [];
   const transactionsPreview = transactionsList.slice(0, 10);
+  const insightsData = statementData?.insights || {};
+  const insightPatterns = Array.isArray(insightsData.patterns) ? insightsData.patterns : [];
 
   useEffect(() => {
     refreshData();
