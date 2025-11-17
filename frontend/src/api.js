@@ -1,4 +1,5 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
+const rawApiBase = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
+const API_BASE = rawApiBase.replace(/\/+$/, '')
 
 const headers = {
   'Content-Type': 'application/json'

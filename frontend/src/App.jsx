@@ -15,7 +15,7 @@ import TransactionsTable from './components/TransactionsTable';
 import AnalyticsSection from './components/AnalyticsSection';
 import { DEFAULT_CATEGORIES } from './constants';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '');
 
 export default function App() {
   const [error, setError] = useState(null);
@@ -548,7 +548,7 @@ export default function App() {
                                 <ul className="list-unstyled">
                                   {(() => {
                                     const paymentMethods = {};
-                                    statementData.transactions?.forEach(txn => {
+                                    transactionsList.forEach(txn => {
                                       const method = txn.payment_method || 'Other';
                                       paymentMethods[method] = (paymentMethods[method] || 0) + 1;
                                     });
@@ -567,7 +567,7 @@ export default function App() {
                               <div className="col-md-4">
                                 <h6>Patterns & Insights</h6>
                                 <ul className="list-unstyled">
-                                  {statementData.insights.patterns?.map((pattern, index) => (
+                                  {insightPatterns.map((pattern, index) => (
                                     <li key={index} className="text-muted">
                                       <i className="bi bi-arrow-right me-2"></i>
                                       {pattern}
