@@ -6,7 +6,7 @@ class Settings(BaseSettings):
     ENV: str = os.getenv("ENV", "development")
     DATABASE_URL: str = os.getenv(
         "DATABASE_URL",
-        "postgresql://finance_db_imzf_user:w26aim4s5t2Sr4JWcDhCwpBk3M7kbDDo@dpg-d4di5v4hg0os73dka940-a.oregon-postgres.render.com/finance_db_imzf"
+        "postgresql://neondb_owner:npg_4m8hVHUpPFKw@ep-spring-hill-agdfa7qk-pooler.c-2.eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
     )
     CORS_ORIGINS: list = [ 
         "http://localhost:5173",  # Development

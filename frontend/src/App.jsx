@@ -476,11 +476,6 @@ export default function App() {
                           </div>
                         </div>
 
-                        const transactionsList = Array.isArray(statementData.transactions)
-                          ? statementData.transactions
-                          : [];
-                        const transactionsPreview = transactionsList.slice(0, 10);
-
                         {/* Transactions Table */}
                         <div className="table-responsive">
                           <table className="table table-hover">
