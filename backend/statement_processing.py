@@ -209,7 +209,7 @@ RETURN ONLY THIS JSON FORMAT:
         logger.info(f"Response text length: {len(response_text)} characters")
         logger.debug(f"Raw response: {response_text[:500]}...")  # Log first 500 chars
         
-        result = json.loads(response_text)
+        result = await _parse_or_repair_json(client, response_text)
         logger.info("Successfully parsed JSON response")
         
         # Validate required fields exist
@@ -231,6 +231,37 @@ RETURN ONLY THIS JSON FORMAT:
     except Exception as e:
         logger.error(f"LLM processing error: {str(e)}")
         raise HTTPException(500, detail="LLM processing failed")
+
+
+async def _parse_or_repair_json(client: OpenAI, payload: str) -> Dict:
+    try:
+        return json.loads(payload)
+    except json.JSONDecodeError as original_error:
+        logger.warning(f"Primary JSON parse failed, attempting repair: {original_error}")
+        repair_prompt = f"""
+The following text is supposed to be valid JSON for a finance statement extraction but is malformed.
+Return ONLY corrected JSON, no commentary.
+
+---
+{payload}
+---
+"""
+        try:
+            repair_response = client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {"role": "system", "content": "You fix JSON serialization issues. Output strictly JSON."},
+                    {"role": "user", "content": repair_prompt}
+                ],
+                temperature=0,
+                max_tokens=2000
+            )
+            repaired_text = repair_response.choices[0].message.content
+            logger.debug(f"Repaired JSON payload: {repaired_text[:500]}...")
+            return json.loads(repaired_text)
+        except Exception as repair_error:
+            logger.error(f"JSON repair attempt failed: {repair_error}")
+            raise HTTPException(500, detail="LLM returned invalid JSON")
 
 async def process_large_statement(raw_text: str) -> Dict:
     """Process large bank statements by splitting into transaction-aware chunks."""
