@@ -1,11 +1,12 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
 from typing import List, Optional
-from models import Transaction, PaymentMethodDetails, get_session, Account
+from models import Transaction, PaymentMethodDetails, get_session, Account, User
 from constants import PaymentMethod, TransactionType, DEFAULT_CATEGORIES
 from sqlmodel import select
 from datetime import datetime
 import classifier
+import auth
 
 router = APIRouter()
 
@@ -29,15 +30,15 @@ def get_categories():
     return DEFAULT_CATEGORIES
 
 @router.get("/payment-methods", response_model=List[PaymentMethodDetails])
-def list_payment_methods():
+def list_payment_methods(current_user: User = Depends(auth.get_current_user)):
     with get_session() as session:
-        statement = select(PaymentMethodDetails)
+        statement = select(PaymentMethodDetails).where(PaymentMethodDetails.user_id == current_user.id)
         return session.exec(statement).all()
 
 @router.post("/payment-methods", response_model=PaymentMethodDetails)
-def create_payment_method(data: PaymentMethodIn):
+def create_payment_method(data: PaymentMethodIn, current_user: User = Depends(auth.get_current_user)):
     payment_method = PaymentMethodDetails(
-        user_id=1,  # Using default user
+        user_id=current_user.id,
         method_type=data.method_type,
         name=data.name,
         details=data.details,
@@ -48,7 +49,7 @@ def create_payment_method(data: PaymentMethodIn):
             # Clear other default methods of the same type
             existing_defaults = session.exec(
                 select(PaymentMethodDetails)
-                .where(PaymentMethodDetails.user_id == 1)
+                .where(PaymentMethodDetails.user_id == current_user.id)
                 .where(PaymentMethodDetails.method_type == data.method_type)
                 .where(PaymentMethodDetails.is_default == True)
             ).all()
@@ -62,17 +63,39 @@ def create_payment_method(data: PaymentMethodIn):
         return payment_method
 
 @router.get("/", response_model=List[Transaction])
-def list_transactions():
+def list_transactions(current_user: User = Depends(auth.get_current_user)):
     with get_session() as session:
-        statement = select(Transaction)
+        statement = (
+            select(Transaction)
+            .join(Account, Account.id == Transaction.account_id)
+            .where(Account.user_id == current_user.id)
+        )
         return session.exec(statement).all()
 
 @router.post("/", response_model=Transaction)
-def create_transaction(data: TransactionIn):
+def create_transaction(data: TransactionIn, current_user: User = Depends(auth.get_current_user)):
     with get_session() as session:
+        account = session.get(Account, data.account_id)
+        if not account or account.user_id != current_user.id:
+            raise HTTPException(status_code=404, detail="Account not found")
+
+        payment_method_id = data.payment_method_id
+        if payment_method_id is not None:
+            payment_method = session.get(PaymentMethodDetails, payment_method_id)
+            if not payment_method or payment_method.user_id != current_user.id:
+                raise HTTPException(status_code=404, detail="Payment method not found")
+
         # classify if category not provided
         final_category = data.category or classifier.classify(data.note)
-        t = Transaction(account_id=data.account_id, amount=data.amount, category=final_category, note=data.note, date=(data.date or datetime.utcnow()))
+        t = Transaction(
+            account_id=account.id,
+            amount=data.amount,
+            transaction_type=data.transaction_type,
+            category=final_category,
+            payment_method_id=payment_method_id,
+            note=data.note,
+            date=(data.date or datetime.utcnow())
+        )
         session.add(t)
         session.commit()
         session.refresh(t)
@@ -80,11 +103,16 @@ def create_transaction(data: TransactionIn):
 
 
 @router.delete("/{transaction_id}")
-def delete_transaction(transaction_id: int):
+def delete_transaction(transaction_id: int, current_user: User = Depends(auth.get_current_user)):
     with get_session() as session:
         t = session.get(Transaction, transaction_id)
         if not t:
             raise HTTPException(status_code=404, detail="Transaction not found")
+
+        account = session.get(Account, t.account_id)
+        if not account or account.user_id != current_user.id:
+            raise HTTPException(status_code=404, detail="Transaction not found")
+
         session.delete(t)
         session.commit()
         return {"ok": True}

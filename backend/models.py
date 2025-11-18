@@ -5,6 +5,7 @@ from constants import PaymentMethod, TransactionType, DEFAULT_CURRENCY, DEFAULT_
 from config import get_settings
 import logging
 from sqlalchemy.pool import QueuePool
+from sqlalchemy import text, inspect
 
 settings = get_settings()
 
@@ -26,7 +27,8 @@ else:
 class User(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     email: str = Field(index=True, unique=True)
-    hashed_password: str
+    firebase_uid: Optional[str] = Field(default=None, index=True, unique=True)
+    hashed_password: Optional[str] = None
     default_payment_method: PaymentMethod = Field(default=DEFAULT_PAYMENT_METHOD)
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
@@ -58,7 +60,27 @@ class Transaction(SQLModel, table=True):
 
 def init_db():
     SQLModel.metadata.create_all(engine)
+    _ensure_user_schema()
 
 
 def get_session():
     return Session(engine)
+
+
+def _ensure_user_schema():
+    with engine.connect() as connection:
+        inspector = inspect(connection)
+        user_columns = {column["name"]: column for column in inspector.get_columns("user")}
+
+    if "firebase_uid" not in user_columns:
+        logging.info("Adding firebase_uid column to user table")
+        with engine.begin() as connection:
+            connection.execute(text('ALTER TABLE "user" ADD COLUMN firebase_uid VARCHAR'))
+        with engine.begin() as connection:
+            connection.execute(text('CREATE UNIQUE INDEX IF NOT EXISTS ix_user_firebase_uid ON "user" (firebase_uid)'))
+
+    hashed_password_column = user_columns.get("hashed_password")
+    if hashed_password_column and not hashed_password_column.get("nullable", True):
+        logging.info("Making hashed_password column nullable for Firebase users")
+        with engine.begin() as connection:
+            connection.execute(text('ALTER TABLE "user" ALTER COLUMN hashed_password DROP NOT NULL'))
