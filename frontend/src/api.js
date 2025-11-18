@@ -1,94 +1,108 @@
 const rawApiBase = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
 const API_BASE = rawApiBase.replace(/\/+$/, '')
 
-const headers = {
-  'Content-Type': 'application/json'
+let authToken = null
+
+export function setAuthToken(token) {
+  authToken = token
 }
 
-export async function listPaymentMethods() {
-  const res = await fetch(`${API_BASE}/transactions/payment-methods`, { headers })
-  return res.json()
-}
+async function request(path, options = {}) {
+  const defaultHeaders = { 'Content-Type': 'application/json' }
+  const headers = {
+    ...defaultHeaders,
+    ...(options.headers || {}),
+  }
 
-export async function createPaymentMethod(data) {
-  const res = await fetch(`${API_BASE}/transactions/payment-methods`, {
-    method: 'POST',
+  if (authToken) {
+    headers.Authorization = `Bearer ${authToken}`
+  }
+
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
     headers,
-    body: JSON.stringify(data)
   })
-  return res.json()
+
+  if (!response.ok) {
+    const errorBody = await response.json().catch(() => ({}))
+    throw new Error(errorBody.detail || response.statusText || 'Request failed')
+  }
+
+  if (response.status === 204) {
+    return null
+  }
+
+  return response.json()
 }
 
-export async function getCategories() {
-  const res = await fetch(`${API_BASE}/transactions/categories`, { headers })
-  return res.json()
+export function listPaymentMethods() {
+  return request('/transactions/payment-methods')
 }
 
-export async function listAccounts() {
-  const res = await fetch(`${API_BASE}/accounts/`, { headers })
-  return res.json()
-}
-
-export async function createAccount(name, currency = 'USD') {
-  const res = await fetch(`${API_BASE}/accounts/`, {
+export function createPaymentMethod(data) {
+  return request('/transactions/payment-methods', {
     method: 'POST',
-    headers,
+    body: JSON.stringify(data),
+  })
+}
+
+export function getCategories() {
+  return request('/transactions/categories')
+}
+
+export function listAccounts() {
+  return request('/accounts/')
+}
+
+export function createAccount(name, currency = 'USD') {
+  return request('/accounts/', {
+    method: 'POST',
     body: JSON.stringify({ name, currency }),
   })
-  return res.json()
 }
 
-export async function listTransactions(params = {}) {
+export function deleteAccountApi(accountId) {
+  return request(`/accounts/${accountId}`, {
+    method: 'DELETE',
+  })
+}
+
+export function listTransactions(params = {}) {
   const queryString = new URLSearchParams(params).toString()
-  const url = `${API_BASE}/transactions/${queryString ? `?${queryString}` : ''}`
-  const res = await fetch(url, { headers })
-  return res.json()
+  const path = `/transactions/${queryString ? `?${queryString}` : ''}`
+  return request(path)
 }
 
-export async function createTransaction(payload) {
-  const res = await fetch(`${API_BASE}/transactions/`, {
+export function createTransaction(payload) {
+  return request('/transactions/', {
     method: 'POST',
-    headers,
     body: JSON.stringify(payload),
   })
-  return res.json()
 }
 
 export async function deleteTransaction(transactionId) {
-  const res = await fetch(`${API_BASE}/transactions/${transactionId}`, {
+  await request(`/transactions/${transactionId}`, {
     method: 'DELETE',
-    headers,
   })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: 'Delete failed' }))
-    throw new Error(err.detail || 'Delete failed')
-  }
-  return res.json()
 }
 
-export async function listRecurringTransactions() {
-  const res = await fetch(`${API_BASE}/transactions/recurring`, { headers })
-  return res.json()
+export function listRecurringTransactions() {
+  return request('/transactions/recurring')
 }
 
-export async function duplicateTransaction(transactionId) {
-  const res = await fetch(`${API_BASE}/transactions/${transactionId}/duplicate`, {
+export function duplicateTransaction(transactionId) {
+  return request(`/transactions/${transactionId}/duplicate`, {
     method: 'POST',
-    headers
   })
-  return res.json()
 }
 
-export async function listBudgets() {
-  const res = await fetch(`${API_BASE}/budgets/`, { headers })
-  return res.json()
+export function listBudgets() {
+  return request('/budgets/')
 }
 
-export async function createBudget(payload) {
-  const res = await fetch(`${API_BASE}/budgets/`, {
+export function createBudget(payload) {
+  return request('/budgets/', {
     method: 'POST',
-    headers,
     body: JSON.stringify(payload),
   })
-  return res.json()
 }
