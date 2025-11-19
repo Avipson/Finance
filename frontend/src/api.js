@@ -46,6 +46,19 @@ export function createPaymentMethod(data) {
   })
 }
 
+export function updatePaymentMethod(methodId, data) {
+  return request(`/transactions/payment-methods/${methodId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+  })
+}
+
+export function deletePaymentMethodApi(methodId) {
+  return request(`/transactions/payment-methods/${methodId}`, {
+    method: 'DELETE',
+  })
+}
+
 export function getCategories() {
   return request('/transactions/categories')
 }

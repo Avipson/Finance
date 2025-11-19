@@ -7,6 +7,8 @@ import {
   deleteTransaction,
   listPaymentMethods,
   createPaymentMethod,
+  updatePaymentMethod,
+  deletePaymentMethodApi,
   getCategories,
   setAuthToken,
   deleteAccountApi
@@ -26,6 +28,23 @@ import {
 import { utils, writeFile } from 'xlsx';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '');
+const CUSTOM_CATEGORIES_STORAGE_KEY = 'customCategories';
+
+function getStoredCustomCategories() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_CATEGORIES_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistCustomCategories(categories) {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(CUSTOM_CATEGORIES_STORAGE_KEY, JSON.stringify(categories));
+}
 
 export default function App() {
   const [error, setError] = useState(null);
@@ -48,12 +67,17 @@ export default function App() {
   const [authReady, setAuthReady] = useState(!firebaseEnabled);
   const [transactionSearch, setTransactionSearch] = useState('');
   const [selectedYear, setSelectedYear] = useState('all');
+  const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState('');
   const transactionsList = Array.isArray(statementData?.transactions)
     ? statementData.transactions
     : [];
   const transactionsPreview = transactionsList.slice(0, 10);
   const insightsData = statementData?.insights || {};
   const insightPatterns = Array.isArray(insightsData.patterns) ? insightsData.patterns : [];
+
+  const customCategories = useMemo(() => {
+    return categories.filter((cat) => !DEFAULT_CATEGORIES.includes(cat));
+  }, [categories]);
 
   const normalizedSearch = transactionSearch.trim().toLowerCase();
 
@@ -76,6 +100,21 @@ export default function App() {
     });
     return map;
   }, [paymentMethods]);
+
+  useEffect(() => {
+    if (!paymentMethods.length) {
+      setSelectedPaymentMethodId('');
+      return;
+    }
+    const defaultMethod = paymentMethods.find((pm) => pm.is_default);
+    if (defaultMethod && String(defaultMethod.id) !== selectedPaymentMethodId) {
+      setSelectedPaymentMethodId(String(defaultMethod.id));
+      return;
+    }
+    if (!selectedPaymentMethodId || !paymentMethods.some((pm) => String(pm.id) === selectedPaymentMethodId)) {
+      setSelectedPaymentMethodId(String(paymentMethods[0].id));
+    }
+  }, [paymentMethods, selectedPaymentMethodId]);
 
   function handleDownloadTransactions(data = transactions, filename = 'transactions.xlsx') {
     const rows = data.map((tx) => ({
@@ -188,6 +227,13 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
+  useEffect(() => {
+    const stored = getStoredCustomCategories();
+    if (stored.length) {
+      setCategories((prev) => Array.from(new Set([...(prev || []), ...stored])));
+    }
+  }, []);
+
   async function refreshData(userContext = authUser) {
     if (firebaseEnabled && !userContext) {
       return;
@@ -203,13 +249,50 @@ export default function App() {
       setAccounts(accountsData);
       setTransactions(transactionsData);
       setPaymentMethods(paymentMethodsData);
-      if (categoriesData?.length > 0) {
-        setCategories(categoriesData);
+      const storedCustom = getStoredCustomCategories();
+      if (categoriesData?.length > 0 || storedCustom.length > 0) {
+        const baseCategories = categoriesData?.length ? categoriesData : DEFAULT_CATEGORIES;
+        const merged = Array.from(new Set([...(baseCategories || []), ...storedCustom]));
+        setCategories(merged);
       }
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleSetDefaultPaymentMethod(methodId) {
+    try {
+      setLoading(true);
+      await updatePaymentMethod(methodId, { is_default: true });
+      await refreshData();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleDeletePaymentMethod(methodId, name) {
+    if (!window.confirm(`Delete payment method "${name}"?`)) return;
+    try {
+      setLoading(true);
+      await deletePaymentMethodApi(methodId);
+      await refreshData();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleDeleteCategory(category) {
+    setCategories((prev) => prev.filter((cat) => cat !== category));
+    const stored = getStoredCustomCategories();
+    if (stored.includes(category)) {
+      const nextStored = stored.filter((cat) => cat !== category);
+      persistCustomCategories(nextStored);
     }
   }
 
@@ -256,9 +339,14 @@ export default function App() {
 
   async function handleNewCategory(e) {
     e.preventDefault();
-    if (!newCategory) return;
-    const updatedCategories = [...categories, newCategory];
-    setCategories(updatedCategories);
+    const trimmed = newCategory.trim();
+    if (!trimmed) return;
+    const stored = getStoredCustomCategories();
+    if (!stored.includes(trimmed)) {
+      const updatedStored = [...stored, trimmed];
+      persistCustomCategories(updatedStored);
+    }
+    setCategories((prev) => Array.from(new Set([...(prev || []), trimmed])));
     setNewCategory('');
   }
 
@@ -482,6 +570,10 @@ export default function App() {
                     onSubmit={handleCreateTransaction}
                     onAddCategory={handleNewCategory}
                     onAddPaymentMethod={handleAddPaymentMethod}
+                    onSetDefaultPaymentMethod={handleSetDefaultPaymentMethod}
+                    onDeletePaymentMethod={handleDeletePaymentMethod}
+                    onDeleteCategory={handleDeleteCategory}
+                    customCategories={customCategories}
                     today={today}
                   />
 

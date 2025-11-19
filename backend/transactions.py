@@ -25,6 +25,12 @@ class PaymentMethodIn(BaseModel):
     details: Optional[str] = None
     is_default: bool = False
 
+
+class PaymentMethodUpdate(BaseModel):
+    name: Optional[str] = None
+    details: Optional[str] = None
+    is_default: Optional[bool] = None
+
 @router.get("/categories")
 def get_categories():
     return DEFAULT_CATEGORIES
@@ -46,11 +52,9 @@ def create_payment_method(data: PaymentMethodIn, current_user: User = Depends(au
     )
     with get_session() as session:
         if data.is_default:
-            # Clear other default methods of the same type
             existing_defaults = session.exec(
                 select(PaymentMethodDetails)
                 .where(PaymentMethodDetails.user_id == current_user.id)
-                .where(PaymentMethodDetails.method_type == data.method_type)
                 .where(PaymentMethodDetails.is_default == True)
             ).all()
             for default in existing_defaults:
@@ -61,6 +65,56 @@ def create_payment_method(data: PaymentMethodIn, current_user: User = Depends(au
         session.commit()
         session.refresh(payment_method)
         return payment_method
+
+
+@router.patch("/payment-methods/{method_id}", response_model=PaymentMethodDetails)
+def update_payment_method(method_id: int, data: PaymentMethodUpdate, current_user: User = Depends(auth.get_current_user)):
+    with get_session() as session:
+        payment_method = session.get(PaymentMethodDetails, method_id)
+        if not payment_method or payment_method.user_id != current_user.id:
+            raise HTTPException(status_code=404, detail="Payment method not found")
+
+        if data.is_default:
+            existing_defaults = session.exec(
+                select(PaymentMethodDetails)
+                .where(PaymentMethodDetails.user_id == current_user.id)
+                .where(PaymentMethodDetails.is_default == True)
+            ).all()
+            for default in existing_defaults:
+                default.is_default = False
+                session.add(default)
+
+        if data.name is not None:
+            payment_method.name = data.name
+        if data.details is not None:
+            payment_method.details = data.details
+        if data.is_default is not None:
+            payment_method.is_default = data.is_default
+
+        session.add(payment_method)
+        session.commit()
+        session.refresh(payment_method)
+        return payment_method
+
+
+@router.delete("/payment-methods/{method_id}")
+def delete_payment_method(method_id: int, current_user: User = Depends(auth.get_current_user)):
+    with get_session() as session:
+        payment_method = session.get(PaymentMethodDetails, method_id)
+        if not payment_method or payment_method.user_id != current_user.id:
+            raise HTTPException(status_code=404, detail="Payment method not found")
+
+        # Remove references from transactions
+        transactions = session.exec(
+            select(Transaction).where(Transaction.payment_method_id == payment_method.id)
+        ).all()
+        for transaction in transactions:
+            transaction.payment_method_id = None
+            session.add(transaction)
+
+        session.delete(payment_method)
+        session.commit()
+        return {"ok": True}
 
 @router.get("/", response_model=List[Transaction])
 def list_transactions(current_user: User = Depends(auth.get_current_user)):

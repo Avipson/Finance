@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { PAYMENT_METHODS, TRANSACTION_TYPES } from '../constants';
 
 export default function TransactionForm({
@@ -16,8 +16,15 @@ export default function TransactionForm({
   onSubmit,
   onAddCategory,
   onAddPaymentMethod,
+  onSetDefaultPaymentMethod,
+  onDeletePaymentMethod,
+  onDeleteCategory,
+  customCategories,
   today
 }) {
+  const [showPaymentQuickActions, setShowPaymentQuickActions] = useState(false);
+  const [showCategoryQuickActions, setShowCategoryQuickActions] = useState(false);
+
   return (
     <section className="mb-4">
       <div className="card shadow glass-card">
@@ -171,83 +178,156 @@ export default function TransactionForm({
             </div>
           </form>
 
-          {/* Quick Actions - Always Visible */}
           <div className="mt-4">
             <h5 className="mb-3 fw-semibold" style={{ color: '#1e293b' }}>
               <i className="bi bi-plus-circle me-2" style={{ color: '#6366f1' }}></i>
               Quick Actions
             </h5>
-            
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
-                <div style={{ flex: '0 0 48%', maxWidth: '48%' }}>
-                  <div className="card border-primary">
-                    <div className="card-body">
-                      <h6 className="mb-3 fw-semibold" style={{ color: '#6366f1' }}>
-                        <i className="bi bi-credit-card me-2"></i>
-                        Add Payment Method
-                      </h6>
-                      <form onSubmit={onAddPaymentMethod}>
-                        <div className="mb-2">
-                          <select name="methodType" className="form-select form-select-sm" required>
-                            {Object.entries(PAYMENT_METHODS).map(([key, label]) => (
-                              <option key={key} value={key}>{label}</option>
-                            ))}
-                          </select>
-                        </div>
-                        <div className="mb-2">
-                          <input
-                            name="methodName"
-                            className="form-control form-control-sm"
-                            placeholder="Name (e.g., HDFC Credit Card)"
-                            required
-                          />
-                        </div>
-                        <div className="mb-2">
-                          <input
-                            name="methodDetails"
-                            className="form-control form-control-sm"
-                            placeholder="Additional Details"
-                          />
-                        </div>
-                        <div className="form-check mb-2">
-                          <input className="form-check-input" type="checkbox" name="isDefault" value="true" id="defaultCheck" />
-                          <label className="form-check-label small" htmlFor="defaultCheck">
-                            Set as default
-                          </label>
-                        </div>
-                        <button type="submit" className="btn btn-primary btn-sm w-100">
-                          <i className="bi bi-plus-lg me-1"></i>Add Method
-                        </button>
-                      </form>
-                    </div>
-                  </div>
-                </div>
 
-                <div style={{ flex: '0 0 48%', maxWidth: '48%' }}>
-                  <div className="card border-success">
-                    <div className="card-body">
-                      <h6 className="mb-3 fw-semibold" style={{ color: '#10b981' }}>
-                        <i className="bi bi-tag me-2"></i>
-                        Add Custom Category
-                      </h6>
-                      <form onSubmit={onAddCategory}>
-                        <div className="input-group">
-                          <input
-                            value={newCategory}
-                            onChange={(e) => setNewCategory(e.target.value)}
-                            className="form-control"
-                            placeholder="New Category"
-                          />
-                          <button type="submit" className="btn btn-success">
-                            <i className="bi bi-plus-lg"></i>
+            <div className="d-flex flex-column flex-lg-row gap-3">
+              <div className="flex-fill order-lg-1">
+                <button
+                  className="btn btn-outline-primary w-100 d-flex justify-content-between align-items-center"
+                  type="button"
+                  onClick={() => setShowPaymentQuickActions((prev) => !prev)}
+                >
+                  <span><i className="bi bi-credit-card me-2"></i>Payment Methods</span>
+                  <i className={`bi ${showPaymentQuickActions ? 'bi-caret-up-fill' : 'bi-caret-down-fill'}`}></i>
+                </button>
+                {showPaymentQuickActions && (
+                  <div className="mt-2">
+                    <div className="card border-primary">
+                      <div className="card-body">
+                        <form onSubmit={onAddPaymentMethod}>
+                          <div className="mb-2">
+                            <select name="methodType" className="form-select form-select-sm" required>
+                              {Object.entries(PAYMENT_METHODS).map(([key, label]) => (
+                                <option key={key} value={key}>{label}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="mb-2">
+                            <input
+                              name="methodName"
+                              className="form-control form-control-sm"
+                              placeholder="Name (e.g., HDFC Credit Card)"
+                              required
+                            />
+                          </div>
+                          <div className="mb-2">
+                            <input
+                              name="methodDetails"
+                              className="form-control form-control-sm"
+                              placeholder="Additional Details"
+                            />
+                          </div>
+                          <div className="form-check mb-2">
+                            <input className="form-check-input" type="checkbox" name="isDefault" value="true" id="defaultCheck" />
+                            <label className="form-check-label small" htmlFor="defaultCheck">
+                              Set as default
+                            </label>
+                          </div>
+                          <button type="submit" className="btn btn-primary btn-sm w-100">
+                            <i className="bi bi-plus-lg me-1"></i>Add Method
                           </button>
+                        </form>
+
+                        <div className="mt-3">
+                          <p className="text-muted small mb-2">Manage existing</p>
+                          {paymentMethods.length === 0 ? (
+                            <p className="small text-muted mb-0">No payment methods yet.</p>
+                          ) : (
+                            <div className="d-flex flex-column gap-2">
+                              {paymentMethods.map((pm) => (
+                                <div key={pm.id} className="d-flex justify-content-between align-items-center bg-light rounded px-3 py-2">
+                                  <div>
+                                    <strong>{pm.name}</strong>
+                                    <div className="text-muted small">
+                                      {pm.method_type}{pm.is_default ? ' · Default' : ''}
+                                    </div>
+                                  </div>
+                                  <div className="d-flex gap-2">
+                                    {!pm.is_default && (
+                                      <button
+                                        type="button"
+                                        className="btn btn-outline-primary btn-sm"
+                                        onClick={() => onSetDefaultPaymentMethod?.(pm.id)}
+                                      >
+                                        Set Default
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      className="btn btn-outline-danger btn-sm"
+                                      onClick={() => onDeletePaymentMethod?.(pm.id, pm.name)}
+                                    >
+                                      Delete
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
-                      </form>
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
+              </div>
+
+              <div className="flex-fill order-lg-2">
+                <button
+                  className="btn btn-outline-success w-100 d-flex justify-content-between align-items-center"
+                  type="button"
+                  onClick={() => setShowCategoryQuickActions((prev) => !prev)}
+                >
+                  <span><i className="bi bi-tag me-2"></i>Custom Categories</span>
+                  <i className={`bi ${showCategoryQuickActions ? 'bi-caret-up-fill' : 'bi-caret-down-fill'}`}></i>
+                </button>
+                {showCategoryQuickActions && (
+                  <div className="mt-2">
+                    <div className="card border-success">
+                      <div className="card-body">
+                        <form onSubmit={onAddCategory}>
+                          <div className="input-group">
+                            <input
+                              value={newCategory}
+                              onChange={(e) => setNewCategory(e.target.value)}
+                              className="form-control"
+                              placeholder="New Category"
+                            />
+                            <button type="submit" className="btn btn-success">
+                              <i className="bi bi-plus-lg"></i>
+                            </button>
+                          </div>
+                        </form>
+
+                        {customCategories?.length > 0 && (
+                          <div className="mt-3">
+                            <p className="text-muted small mb-2">Saved categories</p>
+                            <div className="d-flex flex-wrap gap-2">
+                              {customCategories.map((cat) => (
+                                <span key={cat} className="badge bg-light text-dark d-flex align-items-center gap-2">
+                                  {cat}
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-link text-danger p-0"
+                                    onClick={() => onDeleteCategory?.(cat)}
+                                  >
+                                    <i className="bi bi-x"></i>
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
+          </div>
         </div>
       </div>
     </section>
