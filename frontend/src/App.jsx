@@ -173,7 +173,7 @@ export default function App() {
           const token = await user.getIdToken();
           setAuthToken(token);
           setAuthReady(true);
-          refreshData();
+          refreshData(user);
         } else {
           setAuthToken(null);
           setAuthReady(false);
@@ -188,8 +188,8 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  async function refreshData() {
-    if (firebaseEnabled && !authUser) {
+  async function refreshData(userContext = authUser) {
+    if (firebaseEnabled && !userContext) {
       return;
     }
     try {
@@ -530,6 +530,8 @@ export default function App() {
                   setAnalyticsGroupBy={setAnalyticsGroupBy}
                   startDate={startDate}
                   endDate={endDate}
+                  setStartDate={setStartDate}
+                  setEndDate={setEndDate}
                 />
               )}
 

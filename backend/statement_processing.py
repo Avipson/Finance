@@ -4,6 +4,7 @@ import tempfile
 import os
 import json
 from openai import OpenAI
+from httpx import HTTPStatusError
 from typing import Dict
 import logging
 from config import get_settings
@@ -191,16 +192,19 @@ RETURN ONLY THIS JSON FORMAT:
         
         # Create chat completion using current OpenAI API
         logger.info("Sending request to OpenAI API...")
-        response = client.chat.completions.create(
-            model="gpt-4o-mini",  # Use cost-effective model
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt}
-            ],
-            temperature=0.1,  # Low temperature for consistency
-            max_tokens=4000,
-            response_format={"type": "json_object"}  # Ensure JSON response
-        )
+        try:
+            response = client.chat.completions.create(
+                model="gpt-4o-mini",  # Use cost-effective model
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt}
+                ],
+                temperature=0.1,  # Low temperature for consistency
+                max_tokens=4000,
+                response_format={"type": "json_object"}  # Ensure JSON response
+            )
+        except HTTPStatusError as http_err:
+            _raise_user_friendly_llm_error(http_err)
         
         logger.info("Received response from OpenAI API")
         
@@ -259,9 +263,21 @@ Return ONLY corrected JSON, no commentary.
             repaired_text = repair_response.choices[0].message.content
             logger.debug(f"Repaired JSON payload: {repaired_text[:500]}...")
             return json.loads(repaired_text)
+        except HTTPStatusError as http_err:
+            _raise_user_friendly_llm_error(http_err)
         except Exception as repair_error:
             logger.error(f"JSON repair attempt failed: {repair_error}")
             raise HTTPException(500, detail="LLM returned invalid JSON")
+
+
+def _raise_user_friendly_llm_error(error: HTTPStatusError):
+    status_code = error.response.status_code if error.response else None
+    if status_code == 429:
+        retry_after = error.response.headers.get("retry-after", "a few minutes") if error.response else "a few minutes"
+        logger.warning(f"OpenAI rate limit hit. Retry-After: {retry_after}")
+        raise HTTPException(429, detail=f"AI processing is temporarily rate limited. Please retry after {retry_after}.")
+    logger.error(f"OpenAI request failed: {error}")
+    raise HTTPException(502, detail="AI processing failed due to upstream error. Please retry shortly.")
 
 async def process_large_statement(raw_text: str) -> Dict:
     """Process large bank statements by splitting into transaction-aware chunks."""
