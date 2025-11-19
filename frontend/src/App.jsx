@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   listAccounts,
   createAccount,
@@ -15,6 +15,7 @@ import AccountsSection from './components/AccountsSection';
 import TransactionForm from './components/TransactionForm';
 import TransactionsTable from './components/TransactionsTable';
 import AnalyticsSection from './components/AnalyticsSection';
+import MonthlyTransactions from './components/MonthlyTransactions';
 import { DEFAULT_CATEGORIES } from './constants';
 import {
   firebaseEnabled,
@@ -22,6 +23,7 @@ import {
   signOutFromGoogle,
   listenToAuthChanges
 } from './firebase';
+import { utils, writeFile } from 'xlsx';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '');
 
@@ -44,12 +46,123 @@ export default function App() {
   const [statementData, setStatementData] = useState(null);
   const [authUser, setAuthUser] = useState(null);
   const [authReady, setAuthReady] = useState(!firebaseEnabled);
+  const [transactionSearch, setTransactionSearch] = useState('');
+  const [selectedYear, setSelectedYear] = useState('all');
   const transactionsList = Array.isArray(statementData?.transactions)
     ? statementData.transactions
     : [];
   const transactionsPreview = transactionsList.slice(0, 10);
   const insightsData = statementData?.insights || {};
   const insightPatterns = Array.isArray(insightsData.patterns) ? insightsData.patterns : [];
+
+  const normalizedSearch = transactionSearch.trim().toLowerCase();
+
+  const accountsById = useMemo(() => {
+    const map = new Map();
+    accounts.forEach((account) => {
+      if (account?.id != null) {
+        map.set(account.id, account);
+      }
+    });
+    return map;
+  }, [accounts]);
+
+  const paymentMethodsById = useMemo(() => {
+    const map = new Map();
+    paymentMethods.forEach((method) => {
+      if (method?.id != null) {
+        map.set(method.id, method);
+      }
+    });
+    return map;
+  }, [paymentMethods]);
+
+  function handleDownloadTransactions(data = transactions, filename = 'transactions.xlsx') {
+    const rows = data.map((tx) => ({
+      ID: tx.id ?? '',
+      Date: tx.date ? new Date(tx.date).toLocaleDateString('en-IN') : 'N/A',
+      Account_ID: tx.account_id ?? '',
+      Account_Name: accountsById.get(tx.account_id)?.name || 'Unknown account',
+      Category: tx.category || 'Uncategorised',
+      Amount: tx.amount ?? 0,
+      Transaction_Type: tx.transaction_type || (tx.amount >= 0 ? 'CREDIT' : 'DEBIT'),
+      Note: tx.note || '',
+      Payment_Method_ID: tx.payment_method_id ?? '',
+      Payment_Method_Name: paymentMethodsById.get(tx.payment_method_id)?.name || '',
+      Payment_Method_Type: paymentMethodsById.get(tx.payment_method_id)?.method_type || '',
+    }));
+    const worksheet = utils.json_to_sheet(rows);
+    const workbook = utils.book_new();
+    utils.book_append_sheet(workbook, worksheet, 'Transactions');
+    writeFile(workbook, filename);
+  }
+
+  const searchedTransactions = useMemo(() => {
+    if (!normalizedSearch) {
+      return transactions;
+    }
+    return transactions.filter((tx) => {
+      const accountName = accountsById.get(tx.account_id)?.name || '';
+      const note = tx.note || '';
+      const category = tx.category || '';
+      const paymentMethod = tx.payment_method || '';
+      const transactionType = tx.transaction_type || '';
+      return [note, category, accountName, paymentMethod, transactionType]
+        .join(' ')
+        .toLowerCase()
+        .includes(normalizedSearch);
+    });
+  }, [transactions, normalizedSearch, accountsById]);
+
+  const availableYears = useMemo(() => {
+    const set = new Set();
+    transactions.forEach((tx) => {
+      if (!tx?.date) return;
+      const parsed = new Date(tx.date);
+      if (!Number.isNaN(parsed)) {
+        set.add(String(parsed.getFullYear()));
+      }
+    });
+    return Array.from(set).sort((a, b) => Number(b) - Number(a));
+  }, [transactions]);
+
+  const filteredTransactionsByYear = useMemo(() => {
+    if (selectedYear === 'all') return transactions;
+    return transactions.filter((tx) => {
+      if (!tx?.date) return false;
+      const parsed = new Date(tx.date);
+      if (Number.isNaN(parsed)) return false;
+      return String(parsed.getFullYear()) === selectedYear;
+    });
+  }, [transactions, selectedYear]);
+
+  const monthlyTransactionGroups = useMemo(() => {
+    const map = new Map();
+    filteredTransactionsByYear.forEach((tx) => {
+      if (!tx?.date) return;
+      const parsed = new Date(tx.date);
+      if (Number.isNaN(parsed)) return;
+      const month = parsed.getMonth();
+      const year = parsed.getFullYear();
+      const key = `${year}-${String(month + 1).padStart(2, '0')}`;
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          label: parsed.toLocaleString('default', { month: 'long', year: 'numeric' }),
+          order: year * 100 + month,
+          transactions: []
+        });
+      }
+      map.get(key).transactions.push(tx);
+    });
+    return Array.from(map.values()).sort((a, b) => b.order - a.order);
+  }, [filteredTransactionsByYear]);
+
+  useEffect(() => {
+    if (selectedYear !== 'all' && !availableYears.includes(selectedYear)) {
+      setSelectedYear('all');
+    }
+  }, [availableYears, selectedYear]);
 
   useEffect(() => {
     let unsubscribe = () => {};
@@ -265,6 +378,14 @@ export default function App() {
               Analytics
             </button>
             <button 
+              className={`btn ${view === 'ledger' ? 'btn-primary' : 'btn-outline-secondary'}`}
+              onClick={() => setView('ledger')}
+              style={{ borderRadius: '10px', fontWeight: '600' }}
+            >
+              <i className="bi bi-columns-gap me-2"></i>
+              Transactions Board
+            </button>
+            <button 
               className={`btn ${view === 'statements' ? 'btn-primary' : 'btn-outline-secondary'}`}
               onClick={() => setView('statements')}
               style={{ borderRadius: '10px', fontWeight: '600' }}
@@ -365,9 +486,38 @@ export default function App() {
                   />
 
                   <TransactionsTable
-                    transactions={transactions}
+                    transactions={searchedTransactions}
                     accounts={accounts}
                     onDelete={deleteTransactionById}
+                    title="Recent Transactions"
+                    statusTag={
+                      <span className="status-chip">
+                        <i className="bi bi-lightning-charge-fill me-2"></i>
+                        {searchedTransactions.length} showing
+                      </span>
+                    }
+                    toolbar={
+                      <div className="transactions-toolbar d-flex flex-column flex-lg-row gap-3">
+                        <div className="position-relative flex-grow-1">
+                          <i className="bi bi-search search-icon"></i>
+                          <input
+                            type="search"
+                            className="form-control search-control"
+                            placeholder="Search notes, categories, accounts..."
+                            value={transactionSearch}
+                            onChange={(e) => setTransactionSearch(e.target.value)}
+                          />
+                        </div>
+                        <button
+                          className="btn btn-outline-primary d-flex align-items-center justify-content-center gap-2"
+                          type="button"
+                          onClick={() => handleDownloadTransactions(searchedTransactions)}
+                        >
+                          <i className="bi bi-download"></i>
+                          Download Excel
+                        </button>
+                      </div>
+                    }
                   />
                 </>
               )}
@@ -380,6 +530,19 @@ export default function App() {
                   setAnalyticsGroupBy={setAnalyticsGroupBy}
                   startDate={startDate}
                   endDate={endDate}
+                />
+              )}
+
+              {view === 'ledger' && (
+                <MonthlyTransactions
+                  groups={monthlyTransactionGroups}
+                  accountsById={accountsById}
+                  selectedYear={selectedYear}
+                  onYearChange={setSelectedYear}
+                  availableYears={availableYears}
+                  transactionSearch={transactionSearch}
+                  onSearchChange={setTransactionSearch}
+                  onDownload={() => handleDownloadTransactions(filteredTransactionsByYear, 'transactions_board.xlsx')}
                 />
               )}
 

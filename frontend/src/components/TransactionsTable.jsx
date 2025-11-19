@@ -1,14 +1,34 @@
 import React from 'react';
 
-export default function TransactionsTable({ transactions, accounts, onDelete }) {
+export default function TransactionsTable({
+  transactions,
+  accounts,
+  onDelete,
+  title = 'Recent Transactions',
+  toolbar = null,
+  statusTag = null,
+}) {
   return (
     <section className="mb-4">
       <div className="card shadow glass-card">
         <div className="card-body">
-          <h2 className="card-title mb-4">
-            <i className="bi bi-list-ul me-2 text-info"></i>
-            Recent Transactions
-          </h2>
+          <div className="d-flex flex-column flex-xxl-row align-items-xxl-center justify-content-between gap-4 mb-4">
+            <div>
+              <p className="text-muted text-uppercase fw-semibold small mb-1">Live feed</p>
+              <h2 className="card-title mb-0 d-flex align-items-center gap-2" style={{ letterSpacing: '-0.5px' }}>
+                <span className="badge rounded-circle bg-info-subtle d-inline-flex align-items-center justify-content-center" style={{ width: '38px', height: '38px' }}>
+                  <i className="bi bi-list-ul text-info"></i>
+                </span>
+                <span>{title}</span>
+              </h2>
+            </div>
+            {(statusTag || toolbar) && (
+              <div className="d-flex flex-column flex-lg-row align-items-stretch gap-3 w-100 w-xxl-auto">
+                {statusTag && <div className="flex-shrink-0 align-self-lg-center">{statusTag}</div>}
+                {toolbar && <div className="flex-grow-1 flex-lg-grow-0">{toolbar}</div>}
+              </div>
+            )}
+          </div>
           
           <div className="table-responsive">
             <table className="table table-hover align-middle">
