@@ -138,9 +138,13 @@ export default function App() {
 
   const searchedTransactions = useMemo(() => {
     if (!normalizedSearch) {
-      return transactions;
+      return [...transactions].sort((a, b) => {
+        const dateA = a?.date ? new Date(a.date).getTime() : 0;
+        const dateB = b?.date ? new Date(b.date).getTime() : 0;
+        return dateB - dateA;
+      });
     }
-    return transactions.filter((tx) => {
+    const filtered = transactions.filter((tx) => {
       const accountName = accountsById.get(tx.account_id)?.name || '';
       const note = tx.note || '';
       const category = tx.category || '';
@@ -150,6 +154,11 @@ export default function App() {
         .join(' ')
         .toLowerCase()
         .includes(normalizedSearch);
+    });
+    return filtered.sort((a, b) => {
+      const dateA = a?.date ? new Date(a.date).getTime() : 0;
+      const dateB = b?.date ? new Date(b.date).getTime() : 0;
+      return dateB - dateA;
     });
   }, [transactions, normalizedSearch, accountsById]);
 
@@ -559,6 +568,8 @@ export default function App() {
                     accounts={accounts}
                     categories={categories}
                     paymentMethods={paymentMethods}
+                    selectedPaymentMethodId={selectedPaymentMethodId}
+                    setSelectedPaymentMethodId={setSelectedPaymentMethodId}
                     amountValue={amountValue}
                     setAmountValue={setAmountValue}
                     selectedTransactionType={selectedTransactionType}

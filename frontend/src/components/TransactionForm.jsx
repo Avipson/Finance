@@ -5,6 +5,8 @@ export default function TransactionForm({
   accounts,
   categories,
   paymentMethods,
+  selectedPaymentMethodId,
+  setSelectedPaymentMethodId,
   amountValue,
   setAmountValue,
   selectedTransactionType,
@@ -120,13 +122,25 @@ export default function TransactionForm({
                 <label className="form-label fw-semibold" style={{ color: '#1e293b' }}>
                   <i className="bi bi-credit-card me-2" style={{ color: '#6366f1' }}></i>Payment Method
                 </label>
-                <select name="paymentMethod" className="form-select" required>
-                  {paymentMethods.map(pm => (
-                    <option key={pm.id} value={pm.id}>
-                      {pm.name} ({pm.method_type})
-                    </option>
-                  ))}
-                </select>
+                {paymentMethods.length > 0 ? (
+                  <select
+                    name="paymentMethod"
+                    className="form-select"
+                    required
+                    value={selectedPaymentMethodId || ''}
+                    onChange={(e) => setSelectedPaymentMethodId?.(e.target.value)}
+                  >
+                    {paymentMethods.map(pm => (
+                      <option key={pm.id} value={pm.id}>
+                        {pm.name} ({pm.method_type})
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="alert alert-warning py-2 px-3">
+                    <small className="text-muted">Add a payment method using Quick Actions first.</small>
+                  </div>
+                )}
               </div>
 
               {/* Date */}

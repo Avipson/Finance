@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 
 export default function TransactionsTable({
   transactions,
@@ -9,6 +9,7 @@ export default function TransactionsTable({
   toolbar = null,
   statusTag = null,
 }) {
+  const [showOverflowDropdown, setShowOverflowDropdown] = useState(false);
   const paymentMethodsById = useMemo(() => {
     const map = new Map();
     paymentMethods.forEach((method) => {
@@ -18,6 +19,9 @@ export default function TransactionsTable({
     });
     return map;
   }, [paymentMethods]);
+
+  const topTransactions = transactions.slice(0, 10);
+  const overflowTransactions = transactions.length > 10 ? transactions.slice(10) : [];
 
   return (
     <section className="mb-4">
@@ -63,7 +67,7 @@ export default function TransactionsTable({
                     </td>
                   </tr>
                 ) : (
-                  transactions.map(tx => (
+                  topTransactions.map(tx => (
                     <tr key={tx.id}>
                       <td>
                         <span className="badge bg-secondary">
@@ -115,6 +119,79 @@ export default function TransactionsTable({
               </tbody>
             </table>
           </div>
+
+          {overflowTransactions.length > 0 && (
+            <div className="mt-4 overflow-panel rounded-4 border p-3 bg-light-subtle">
+              <div className="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                <div>
+                  <p className="text-muted text-uppercase small mb-0">Archive</p>
+                  <h6 className="fw-semibold mb-0">
+                    {overflowTransactions.length} older transaction{overflowTransactions.length > 1 ? 's' : ''}
+                  </h6>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-outline-primary d-flex align-items-center gap-2"
+                  onClick={() => setShowOverflowDropdown((prev) => !prev)}
+                >
+                  <i className={`bi ${showOverflowDropdown ? 'bi-chevron-up' : 'bi-chevron-down'}`}></i>
+                  {showOverflowDropdown ? 'Hide' : 'View more'}
+                </button>
+              </div>
+
+              {showOverflowDropdown && (
+                <div className="mt-3 list-group list-group-flush" style={{ maxHeight: '360px', overflowY: 'auto' }}>
+                  {overflowTransactions.map((tx) => (
+                    <div
+                      key={tx.id}
+                      className="list-group-item bg-transparent border-0 border-bottom py-3 px-0"
+                    >
+                      <div className="d-flex justify-content-between align-items-start gap-3">
+                        <div>
+                          <div className="d-flex align-items-center gap-2 flex-wrap">
+                            <span className="badge bg-secondary">
+                              {tx.date ? new Date(tx.date).toLocaleDateString('en-IN') : '—'}
+                            </span>
+                            <span className="fw-semibold">
+                              {accounts.find((a) => a.id === tx.account_id)?.name || 'Unknown account'}
+                            </span>
+                            <span className="badge bg-light text-dark">
+                              {paymentMethodsById.get(tx.payment_method_id)?.name || 'Payment n/a'}
+                            </span>
+                          </div>
+                          <div className="text-muted small mt-1">
+                            <i className="bi bi-tag me-1"></i>
+                            {tx.category || 'Uncategorised'}
+                          </div>
+                          {tx.note && (
+                            <div className="text-muted small mt-1">
+                              <i className="bi bi-chat-left-dots me-1"></i>
+                              {tx.note}
+                            </div>
+                          )}
+                        </div>
+                        <div className="text-end">
+                          <div className={`badge ${tx.amount >= 0 ? 'bg-success' : 'bg-danger'} fs-6`}>
+                            {tx.amount >= 0 ? '+' : '-'}₹{Math.abs(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                          </div>
+                          {onDelete && (
+                            <button
+                              type="button"
+                              className="btn btn-link text-danger p-0 mt-2"
+                              onClick={() => onDelete(tx.id)}
+                            >
+                              <i className="bi bi-trash"></i>
+                              <span className="visually-hidden">Delete</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </section>
