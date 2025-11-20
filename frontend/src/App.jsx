@@ -580,6 +580,7 @@ export default function App() {
                   <TransactionsTable
                     transactions={searchedTransactions}
                     accounts={accounts}
+                    paymentMethods={paymentMethods}
                     onDelete={deleteTransactionById}
                     title="Recent Transactions"
                     statusTag={

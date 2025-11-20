@@ -1,13 +1,24 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 
 export default function TransactionsTable({
   transactions,
   accounts,
+  paymentMethods = [],
   onDelete,
   title = 'Recent Transactions',
   toolbar = null,
   statusTag = null,
 }) {
+  const paymentMethodsById = useMemo(() => {
+    const map = new Map();
+    paymentMethods.forEach((method) => {
+      if (method?.id != null) {
+        map.set(method.id, method);
+      }
+    });
+    return map;
+  }, [paymentMethods]);
+
   return (
     <section className="mb-4">
       <div className="card shadow glass-card">
@@ -36,6 +47,7 @@ export default function TransactionsTable({
                 <tr>
                   <th><i className="bi bi-calendar3 me-1"></i>Date</th>
                   <th><i className="bi bi-bank me-1"></i>Account</th>
+                  <th><i className="bi bi-credit-card me-1"></i>Payment Method</th>
                   <th><i className="bi bi-currency-rupee me-1"></i>Amount</th>
                   <th><i className="bi bi-chat-left-text me-1"></i>Description</th>
                   <th><i className="bi bi-tag me-1"></i>Category</th>
@@ -45,7 +57,7 @@ export default function TransactionsTable({
               <tbody>
                 {transactions.length === 0 ? (
                   <tr>
-                    <td colSpan="6" className="text-center text-muted py-4">
+                    <td colSpan="7" className="text-center text-muted py-4">
                       <i className="bi bi-inbox fs-1 d-block mb-2"></i>
                       No transactions yet. Add your first transaction above!
                     </td>
@@ -60,6 +72,20 @@ export default function TransactionsTable({
                       </td>
                       <td className="fw-semibold">
                         {accounts.find(a => a.id === tx.account_id)?.name}
+                      </td>
+                      <td>
+                        {paymentMethodsById.get(tx.payment_method_id) ? (
+                          <div className="d-flex flex-column">
+                            <span className="fw-semibold">
+                              {paymentMethodsById.get(tx.payment_method_id)?.name}
+                            </span>
+                            <span className="text-muted small text-uppercase">
+                              {paymentMethodsById.get(tx.payment_method_id)?.method_type || '—'}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-muted">—</span>
+                        )}
                       </td>
                       <td>
                         <span className={`badge ${tx.amount >= 0 ? 'bg-success' : 'bg-danger'} fs-6`}>

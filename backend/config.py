@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     CORS_ORIGINS: List[str] = Field(default_factory=lambda: [
         "http://localhost:5173",
         "http://localhost:3000",
-        "https://your-production-domain.com"
+        "https://finance-69p.pages.dev"
     ])
     JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "your-secret-key-for-development")
     JWT_ALGORITHM: str = "HS256"
