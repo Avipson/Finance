@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   listAccounts,
   createAccount,
@@ -68,12 +68,15 @@ export default function App() {
   const [transactionSearch, setTransactionSearch] = useState('');
   const [selectedYear, setSelectedYear] = useState('all');
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState('');
+  const [showAccountMenu, setShowAccountMenu] = useState(false);
   const transactionsList = Array.isArray(statementData?.transactions)
     ? statementData.transactions
     : [];
   const transactionsPreview = transactionsList.slice(0, 10);
   const insightsData = statementData?.insights || {};
   const insightPatterns = Array.isArray(insightsData.patterns) ? insightsData.patterns : [];
+  const userDisplayName = authUser?.displayName || authUser?.email || '';
+  const accountMenuRef = useRef(null);
 
   const customCategories = useMemo(() => {
     return categories.filter((cat) => !DEFAULT_CATEGORIES.includes(cat));
@@ -106,15 +109,16 @@ export default function App() {
       setSelectedPaymentMethodId('');
       return;
     }
-    const defaultMethod = paymentMethods.find((pm) => pm.is_default);
-    if (defaultMethod && String(defaultMethod.id) !== selectedPaymentMethodId) {
-      setSelectedPaymentMethodId(String(defaultMethod.id));
+    const currentSelectionExists = paymentMethods.some((pm) => String(pm.id) === selectedPaymentMethodId);
+    if (currentSelectionExists) {
       return;
     }
-    if (!selectedPaymentMethodId || !paymentMethods.some((pm) => String(pm.id) === selectedPaymentMethodId)) {
-      setSelectedPaymentMethodId(String(paymentMethods[0].id));
+    const defaultMethod = paymentMethods.find((pm) => pm.is_default);
+    const fallbackId = defaultMethod?.id ?? paymentMethods[0]?.id;
+    if (fallbackId != null) {
+      setSelectedPaymentMethodId(String(fallbackId));
     }
-  }, [paymentMethods, selectedPaymentMethodId]);
+  }, [paymentMethods]);
 
   function handleDownloadTransactions(data = transactions, filename = 'transactions.xlsx') {
     const rows = data.map((tx) => ({
@@ -242,6 +246,17 @@ export default function App() {
       setCategories((prev) => Array.from(new Set([...(prev || []), ...stored])));
     }
   }, []);
+
+  useEffect(() => {
+    if (!showAccountMenu) return;
+    function handleClickOutside(event) {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(event.target)) {
+        setShowAccountMenu(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showAccountMenu]);
 
   async function refreshData(userContext = authUser) {
     if (firebaseEnabled && !userContext) {
@@ -493,17 +508,48 @@ export default function App() {
 
             {firebaseEnabled && (
               authUser ? (
-                <div className="d-flex align-items-center gap-2">
-                  <div className="text-start">
-                    <small className="text-muted d-block">Signed in as</small>
-                    <strong>{authUser.displayName || authUser.email}</strong>
-                  </div>
-                  <button className="btn btn-outline-danger" onClick={async () => {
-                    await signOutFromGoogle();
-                    setStatementData(null);
-                  }}>
-                    Sign Out
+                <div className="position-relative" ref={accountMenuRef}>
+                  <button
+                    className="btn btn-light d-flex align-items-center gap-2 px-3 py-2 shadow-sm"
+                    type="button"
+                    aria-haspopup="true"
+                    aria-expanded={showAccountMenu}
+                    style={{ borderRadius: '999px', border: '1px solid rgba(99,102,241,0.2)' }}
+                    onClick={() => setShowAccountMenu((prev) => !prev)}
+                  >
+                    <i className="bi bi-person-circle fs-5 text-secondary"></i>
+                    <span className="text-start">
+                      <span
+                        className="text-muted fw-semibold d-block"
+                        style={{ letterSpacing: '0.08em', fontSize: '0.8rem', lineHeight: 1 }}
+                      >
+                        SIGNED IN AS
+                      </span>
+                      <span className="fw-bold" style={{ color: '#1e293b', fontSize: '1rem' }}>
+                        {userDisplayName}
+                      </span>
+                    </span>
+                    <i className={`bi ${showAccountMenu ? 'bi-chevron-up' : 'bi-chevron-down'} text-muted`}></i>
                   </button>
+                  {showAccountMenu && (
+                    <div
+                      className="shadow border rounded-3 bg-white py-2"
+                      style={{ minWidth: '200px', position: 'absolute', right: 0, top: 'calc(100% + 8px)', zIndex: 10 }}
+                    >
+                      <div className="px-3 py-1 text-muted small border-bottom">Account actions</div>
+                      <button
+                        className="dropdown-item d-flex align-items-center gap-2 text-danger"
+                        onClick={async () => {
+                          setShowAccountMenu(false);
+                          await signOutFromGoogle();
+                          setStatementData(null);
+                        }}
+                      >
+                        <i className="bi bi-box-arrow-right"></i>
+                        Sign Out
+                      </button>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <button className="btn btn-success" onClick={async () => {
