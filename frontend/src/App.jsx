@@ -217,7 +217,7 @@ export default function App() {
   }, [availableYears, selectedYear]);
 
   useEffect(() => {
-    let unsubscribe = () => {};
+    let unsubscribe = () => { };
     if (firebaseEnabled) {
       unsubscribe = listenToAuthChanges(async (user) => {
         setAuthUser(user);
@@ -377,7 +377,7 @@ export default function App() {
   async function handleCreateTransaction(e) {
     e.preventDefault();
     const amount = parseFloat(amountValue.replace(/^[+-]/, ''));
-    
+
     let finalAmount;
     if (amountValue.startsWith('+')) {
       finalAmount = Math.abs(amount);
@@ -413,7 +413,7 @@ export default function App() {
   async function handleAddPaymentMethod(e) {
     e.preventDefault();
     const formData = new FormData(e.target);
-    
+
     try {
       setLoading(true);
       await createPaymentMethod({
@@ -432,23 +432,16 @@ export default function App() {
   }
 
   return (
-    <div 
-      className="min-vh-100" 
-      style={{
-        background: 'linear-gradient(-45deg, #e0c3fc, #8ec5fc, #fbc2eb, #a6c1ee)',
-        backgroundSize: '400% 400%',
-        animation: 'gradientShift 15s ease infinite'
-      }}
-    >
+    <div className="min-vh-100">
       <div className="container py-4" style={{ maxWidth: '1400px' }}>
-        
+
         {/* Integrated Header with Navigation */}
         <div className="mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
           <div className="d-flex align-items-center gap-3">
-            <div 
+            <div
               className="d-flex align-items-center justify-content-center"
-              style={{ 
-                width: '48px', 
+              style={{
+                width: '48px',
                 height: '48px',
                 borderRadius: '12px',
                 background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
@@ -457,9 +450,9 @@ export default function App() {
             >
               <i className="bi bi-wallet2 fs-4 text-white"></i>
             </div>
-            <h3 
-              className="mb-0 fw-bold" 
-              style={{ 
+            <h3
+              className="mb-0 fw-bold"
+              style={{
                 background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent',
@@ -471,9 +464,9 @@ export default function App() {
               Finance Tracker
             </h3>
           </div>
-          
+
           <div className="d-flex align-items-center gap-2 flex-wrap">
-            <button 
+            <button
               className={`btn ${view === 'overview' ? 'btn-primary' : 'btn-outline-secondary'}`}
               onClick={() => setView('overview')}
               style={{ borderRadius: '10px', fontWeight: '600' }}
@@ -481,7 +474,7 @@ export default function App() {
               <i className="bi bi-grid-3x3-gap me-2"></i>
               Overview
             </button>
-            <button 
+            <button
               className={`btn ${view === 'analytics' ? 'btn-primary' : 'btn-outline-secondary'}`}
               onClick={() => setView('analytics')}
               style={{ borderRadius: '10px', fontWeight: '600' }}
@@ -489,7 +482,7 @@ export default function App() {
               <i className="bi bi-graph-up me-2"></i>
               Analytics
             </button>
-            <button 
+            <button
               className={`btn ${view === 'ledger' ? 'btn-primary' : 'btn-outline-secondary'}`}
               onClick={() => setView('ledger')}
               style={{ borderRadius: '10px', fontWeight: '600' }}
@@ -497,7 +490,7 @@ export default function App() {
               <i className="bi bi-columns-gap me-2"></i>
               Transactions Board
             </button>
-            <button 
+            <button
               className={`btn ${view === 'statements' ? 'btn-primary' : 'btn-outline-secondary'}`}
               onClick={() => setView('statements')}
               style={{ borderRadius: '10px', fontWeight: '600' }}
@@ -579,7 +572,7 @@ export default function App() {
             <button type="button" className="btn-close" onClick={() => setError(null)}></button>
           </div>
         )}
-        
+
         {loading && (
           <div className="alert alert-info shadow" role="alert">
             <div className="d-flex align-items-center">
@@ -603,7 +596,7 @@ export default function App() {
             <>
               {view === 'overview' && (
                 <>
-                  <AccountsSection 
+                  <AccountsSection
                     accounts={accounts}
                     transactions={transactions}
                     onCreateAccount={handleCreateAccount}
@@ -705,27 +698,27 @@ export default function App() {
                       <i className="bi bi-file-earmark-arrow-up me-2" style={{ color: '#6366f1' }}></i>
                       Bank Statements
                     </h2>
-                    
+
                     <div className="border rounded p-4 text-center" style={{ borderStyle: 'dashed', borderColor: '#6366f1' }}>
-                      <input 
-                        type="file" 
-                        id="statement-upload" 
-                        className="d-none" 
+                      <input
+                        type="file"
+                        id="statement-upload"
+                        className="d-none"
                         accept=".pdf,.csv,.xlsx,.xls"
                         onChange={async (e) => {
                           const file = e.target.files[0];
                           if (!file) return;
-                          
+
                           try {
                             setLoading(true);
                             const formData = new FormData();
                             formData.append('file', file);
-                            
+
                             const response = await fetch(`${API_BASE_URL}/api/statements/upload`, {
                               method: 'POST',
                               body: formData
                             });
-                            
+
                             if (!response.ok) throw new Error('Upload failed');
                             const data = await response.json();
                             setStatementData(data);
@@ -738,8 +731,8 @@ export default function App() {
                           }
                         }}
                       />
-                      <label 
-                        htmlFor="statement-upload" 
+                      <label
+                        htmlFor="statement-upload"
                         className="btn btn-lg btn-outline-primary w-100"
                         style={{ cursor: 'pointer', borderRadius: '12px' }}
                       >
@@ -794,11 +787,11 @@ export default function App() {
                                 Processing Results
                               </h4>
                               <div className="d-flex gap-2">
-                                <button 
+                                <button
                                   className="btn btn-outline-primary"
                                   onClick={() => {
                                     const dataStr = JSON.stringify(statementData, null, 2);
-                                    const dataBlob = new Blob([dataStr], {type: 'application/json'});
+                                    const dataBlob = new Blob([dataStr], { type: 'application/json' });
                                     const url = URL.createObjectURL(dataBlob);
                                     const link = document.createElement('a');
                                     link.href = url;
@@ -809,7 +802,7 @@ export default function App() {
                                   <i className="bi bi-download me-2"></i>
                                   Export JSON
                                 </button>
-                                <button 
+                                <button
                                   className="btn btn-primary"
                                   onClick={async () => {
                                     try {

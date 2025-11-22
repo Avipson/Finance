@@ -24,24 +24,22 @@
   color-scheme: light !important;
 }
 
-/* Animated Gradient Background */
+/* Optimized Animated Gradient Background - Performance Enhanced */
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
   min-height: 100vh;
   margin: 0;
   padding: 0;
   overflow-x: hidden;
-  background: linear-gradient(-35deg, #e0e7ff, #fdf2f8) !important;
-  background-size: 250% 250% !important;
-  animation: gradientShift 25s ease infinite !important;
-  will-change: background-position;
+  background: transparent !important;
 }
 
-/* Force light background on root */
+/* Single gradient animation on root only - reduced frequency for better performance */
 html, body, #root {
   background: linear-gradient(-45deg, #e0c3fc, #8ec5fc, #fbc2eb, #a6c1ee) !important;
   background-size: 400% 400% !important;
-  animation: gradientShift 15s ease infinite !important;
+  animation: gradientShift 30s ease infinite !important;
+  will-change: background-position;
 }
 
 @keyframes gradientShift {
@@ -56,29 +54,7 @@ html, body, #root {
   }
 }
 
-/* Floating Particles Animation */
-body::before {
-  content: '';
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-image: radial-gradient(circle at 10% 20%, rgba(255, 255, 255, 0.2) 0%, transparent 45%),
-    radial-gradient(circle at 80% 40%, rgba(255, 255, 255, 0.15) 0%, transparent 45%);
-  animation: float 30s ease-in-out infinite;
-  pointer-events: none;
-  z-index: 0;
-}
-
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-20px);
-  }
-}
+/* Removed floating particles animation - was causing constant repaints */
 
 /* Ensure content is above animated background */
 #root {
@@ -105,10 +81,12 @@ body::before {
   border: 1px solid rgba(255, 255, 255, 0.4) !important;
   box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08) !important;
   transition: transform 0.25s ease, box-shadow 0.25s ease;
+  transform: translateZ(0); /* GPU acceleration */
+  will-change: transform;
 }
 
 .card:hover {
-  transform: translateY(-3px);
+  transform: translateY(-3px) translateZ(0);
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12) !important;
 }
 
@@ -192,7 +170,7 @@ body::before {
   border-radius: 12px !important;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.8) !important;
-  will-change: transform;
+  transform: translateZ(0); /* GPU acceleration */
 }
 
 .table-light {
@@ -263,9 +241,9 @@ body::before {
   font-weight: 700 !important;
 }
 
-/* Smooth transitions for all interactive elements */
-* {
-  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+/* Smooth transitions for interactive elements only - performance optimized */
+button, a, input, select, textarea, .card, .btn, .badge, .nav-link {
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
 }
 
 /* Custom scrollbar */
@@ -553,17 +531,6 @@ th {
   margin-bottom: 16px;
 }
 
-/* CRITICAL: Force light theme and animated background */
-html {
-  background: linear-gradient(-45deg, #e0c3fc, #8ec5fc, #fbc2eb, #a6c1ee) !important;
-  background-size: 400% 400% !important;
-  animation: gradientShift 15s ease infinite !important;
-}
-
-body {
-  background: transparent !important;
-}
-
 /* Ensure all text is visible on light cards */
 .glass-card .card-body {
   color: var(--text-primary) !important;
@@ -588,3 +555,153 @@ body {
 .text-white * {
   color: #ffffff !important;
 }
+
+/* ===== TRANSACTION BOARD STYLES ===== */
+.month-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 24px;
+  padding: 16px 0;
+}
+
+.month-column {
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  transform: translateZ(0);
+  border: 1px solid rgba(99, 102, 241, 0.1);
+}
+
+.month-column:hover {
+  transform: translateY(-6px) translateZ(0);
+  box-shadow: 0 12px 32px rgba(99, 102, 241, 0.15);
+  border-color: rgba(99, 102, 241, 0.2);
+}
+
+.month-column__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-bottom: 20px;
+  border-bottom: 2px solid rgba(99, 102, 241, 0.15);
+  margin-bottom: 20px;
+}
+
+.month-column__header h4 {
+  color: var(--text-primary);
+  font-weight: 700;
+  font-size: 1.25rem;
+  margin: 0;
+}
+
+.month-column__header p {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.month-column__list {
+  max-height: 600px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 8px;
+}
+
+.month-column__list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.month-column__list::-webkit-scrollbar-track {
+  background: rgba(248, 250, 252, 0.5);
+  border-radius: 10px;
+}
+
+.month-column__list::-webkit-scrollbar-thumb {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+  border-radius: 10px;
+}
+
+.month-transaction {
+  background: linear-gradient(135deg, rgba(248, 250, 252, 0.8) 0%, rgba(241, 245, 249, 0.6) 100%);
+  border-radius: 14px;
+  padding: 18px;
+  margin-bottom: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+  border: 1px solid transparent;
+  position: relative;
+  overflow: hidden;
+}
+
+.month-transaction::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+  transform: scaleY(0);
+  transition: transform 0.25s ease;
+}
+
+.month-transaction:hover {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(139, 92, 246, 0.05) 100%);
+  transform: translateX(6px) translateZ(0);
+  border-color: rgba(99, 102, 241, 0.2);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.1);
+}
+
+.month-transaction:hover::before {
+  transform: scaleY(1);
+}
+
+.month-transaction__amount {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Responsive adjustments for Transaction Board */
+@media (max-width: 768px) {
+  .month-board {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  
+  .month-column {
+    padding: 20px;
+  }
+  
+  .month-column__list {
+    max-height: 400px;
+  }
+}
+
+@media (min-width: 1400px) {
+  .month-board {
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  }
+}
+
+/* Search Input with Icon - Fix Overlap */
+.search-input-with-icon {
+  padding-left: 42px !important;
+}
+
+.search-icon-overlay {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  pointer-events: none;
+  z-index: 5;
+  font-size: 0.9rem;
+}
+

@@ -14,6 +14,8 @@ export default function AnalyticsSection({
   setEndDate
 }) {
   const [transactionType, setTransactionType] = React.useState('debit');
+  const [showComparison, setShowComparison] = React.useState(false);
+
   const totalSpend = transactions.filter(t => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
   const totalCredit = transactions.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0);
 
@@ -26,6 +28,31 @@ export default function AnalyticsSection({
   const growthMetrics = computeGrowthMetrics(relevantTransactions, paymentMethods, { startDate, endDate });
   const netCashflow = totalCredit - totalSpend;
   const avgTicketSize = metrics.transactionCount ? metrics.totalSpend / metrics.transactionCount : 0;
+
+  // Calculate spending velocity (transactions per day)
+  const dateRange = startDate && endDate
+    ? Math.ceil((new Date(endDate) - new Date(startDate)) / (1000 * 60 * 60 * 24))
+    : 30;
+  const spendingVelocity = metrics.transactionCount / dateRange;
+
+  // Previous period comparison
+  const getPreviousPeriodMetrics = () => {
+    if (!startDate || !endDate) return null;
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    const duration = end - start;
+    const prevEnd = new Date(start);
+    const prevStart = new Date(start.getTime() - duration);
+
+    const prevTransactions = transactions.filter(tx => {
+      const txDate = new Date(tx.date);
+      return txDate >= prevStart && txDate < start;
+    });
+
+    return computeAnalyticsMetrics(prevTransactions, paymentMethods, {});
+  };
+
+  const prevMetrics = showComparison ? getPreviousPeriodMetrics() : null;
 
   const monthlyBreakdown = Object.entries(metrics.monthMap)
     .map(([month, value]) => ({
@@ -44,9 +71,10 @@ export default function AnalyticsSection({
     .map(([label, amount]) => ({ label, amount }));
 
   const quickRanges = [
+    { label: '7D', days: 7 },
     { label: '30D', days: 30 },
     { label: '90D', days: 90 },
-    { label: '180D', days: 180 }
+    { label: '1Y', days: 365 }
   ];
 
   const handleQuickRange = (days) => {
@@ -68,9 +96,21 @@ export default function AnalyticsSection({
     const color = change >= 0 ? '#22c55e' : '#ef4444';
     const symbol = change >= 0 ? '↑' : '↓';
     return (
-      <span style={{ color }}>
-        {symbol} ₹{Math.abs(change).toLocaleString('en-IN', {minimumFractionDigits:2})} ({Math.abs(percentage).toFixed(1)}%)
+      <span style={{ color, fontWeight: '600', fontSize: '0.9rem' }}>
+        {symbol} ₹{Math.abs(change).toLocaleString('en-IN', { minimumFractionDigits: 2 })} ({Math.abs(percentage).toFixed(1)}%)
       </span>
+    );
+  };
+
+  const getTrendIndicator = (current, previous) => {
+    if (!previous || previous === 0) return null; // Avoid division by zero or meaningless comparison
+    const change = ((current - previous) / previous) * 100;
+    const isPositive = change >= 0;
+    return (
+      <div className={`d-flex align-items-center gap-1 mt-1 ${isPositive ? 'text-success' : 'text-danger'}`} style={{ fontSize: '0.85rem', fontWeight: '600' }}>
+        <i className={`bi ${isPositive ? 'bi-arrow-up-right' : 'bi-arrow-down-right'}`}></i>
+        {Math.abs(change).toFixed(1)}% vs last period
+      </div>
     );
   };
 
@@ -79,7 +119,7 @@ export default function AnalyticsSection({
       const dataset = relevantTransactions;
       if (analyticsGroupBy === 'month') {
         return dataset.filter(t => t.amount < 0).reduce((acc, tx) => {
-          const m = new Date(tx.date).toISOString().slice(0,7);
+          const m = new Date(tx.date).toISOString().slice(0, 7);
           acc[m] = (acc[m] || 0) + Math.abs(tx.amount);
           return acc;
         }, {});
@@ -104,6 +144,7 @@ export default function AnalyticsSection({
 
   return (
     <section>
+      {/* Metric Cards */}
       <div className="row g-4 mb-4">
         {[{
           label: 'Total Spend',
@@ -136,7 +177,7 @@ export default function AnalyticsSection({
                   <div>
                     <p className="text-muted text-uppercase small mb-1">{card.label}</p>
                     <h3 className="mb-0 fw-bold" style={{ color: '#1e1b4b' }}>
-                      {card.label.includes('Transactions') ? card.value : `₹${Math.abs(card.value).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`}
+                      {card.label.includes('Ticket') ? `₹${Math.abs(card.value).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : `₹${Math.abs(card.value).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`}
                     </h3>
                   </div>
                 </div>
@@ -146,11 +187,26 @@ export default function AnalyticsSection({
         ))}
       </div>
 
+      {/* Enhanced Filter Controls */}
       <div className="card shadow glass-card mb-4">
         <div className="card-body">
+          <div className="d-flex justify-content-between align-items-center mb-3">
+            <h5 className="mb-0 fw-bold" style={{ color: '#1e293b' }}>
+              <i className="bi bi-sliders me-2" style={{ color: '#6366f1' }}></i>
+              Filters & Options
+            </h5>
+            <button
+              className={`btn btn-sm ${showComparison ? 'btn-primary' : 'btn-outline-primary'}`}
+              onClick={() => setShowComparison(!showComparison)}
+              disabled={!startDate || !endDate}
+            >
+              <i className="bi bi-arrow-left-right me-2"></i>
+              {showComparison ? 'Hide' : 'Show'} Comparison
+            </button>
+          </div>
           <div className="row g-3 align-items-end">
             <div className="col-12 col-md-6 col-xl-3">
-              <label className="fw-semibold text-uppercase small text-muted">Group by</label>
+              <label className="fw-semibold text-uppercase text-muted d-block mb-2" style={{ fontSize: '0.75rem', letterSpacing: '0.5px' }}>Group by</label>
               <select
                 value={analyticsGroupBy}
                 onChange={(e) => setAnalyticsGroupBy(e.target.value)}
@@ -162,7 +218,7 @@ export default function AnalyticsSection({
               </select>
             </div>
             <div className="col-12 col-md-6 col-xl-2">
-              <label className="fw-semibold text-uppercase small text-muted">Transaction type</label>
+              <label className="fw-semibold text-uppercase text-muted d-block mb-2" style={{ fontSize: '0.75rem', letterSpacing: '0.5px' }}>Transaction type</label>
               <select
                 value={transactionType}
                 onChange={(e) => setTransactionType(e.target.value)}
@@ -174,7 +230,7 @@ export default function AnalyticsSection({
               </select>
             </div>
             <div className="col-6 col-md-4 col-xl-2">
-              <label className="fw-semibold text-uppercase small text-muted">Start date</label>
+              <label className="fw-semibold text-uppercase text-muted d-block mb-2" style={{ fontSize: '0.75rem', letterSpacing: '0.5px' }}>Start date</label>
               <input
                 type="date"
                 className="form-control"
@@ -183,7 +239,7 @@ export default function AnalyticsSection({
               />
             </div>
             <div className="col-6 col-md-4 col-xl-2">
-              <label className="fw-semibold text-uppercase small text-muted">End date</label>
+              <label className="fw-semibold text-uppercase text-muted d-block mb-2" style={{ fontSize: '0.75rem', letterSpacing: '0.5px' }}>End date</label>
               <input
                 type="date"
                 className="form-control"
@@ -232,31 +288,31 @@ export default function AnalyticsSection({
               <div className="row g-3 mb-4">
                 <div className="col-sm-6">
                   <div className="border rounded-4 p-3 h-100">
-                    <p className="text-muted text-uppercase small mb-2">Monthly Average</p>
-                    <h4 className="fw-bold mb-1">₹{metrics.avgPerMonth.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</h4>
-                    <p className="small text-muted mb-0">{metrics.highestMonth ? `Peak: ${metrics.highestMonth}` : 'Awaiting data'}</p>
+                    <p className="text-muted text-uppercase mb-2" style={{ fontSize: '0.75rem', fontWeight: '600', letterSpacing: '0.5px' }}>Monthly Average</p>
+                    <h4 className="fw-bold mb-2" style={{ fontSize: '1.5rem', color: '#1e293b' }}>₹{metrics.avgPerMonth.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</h4>
+                    <p className="text-muted mb-0" style={{ fontSize: '0.85rem' }}>{metrics.highestMonth ? `Peak: ${metrics.highestMonth}` : 'Awaiting data'}</p>
                   </div>
                 </div>
                 <div className="col-sm-6">
                   <div className="border rounded-4 p-3 h-100">
-                    <p className="text-muted text-uppercase small mb-2">Transactions</p>
-                    <h4 className="fw-bold mb-1">{metrics.transactionCount}</h4>
-                    <p className="small text-muted mb-0">Avg ticket: ₹{avgTicketSize.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
+                    <p className="text-muted text-uppercase mb-2" style={{ fontSize: '0.75rem', fontWeight: '600', letterSpacing: '0.5px' }}>Transactions</p>
+                    <h4 className="fw-bold mb-2" style={{ fontSize: '1.5rem', color: '#1e293b' }}>{metrics.transactionCount}</h4>
+                    <p className="text-muted mb-0" style={{ fontSize: '0.85rem' }}>Avg ticket: ₹{avgTicketSize.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
                   </div>
                 </div>
               </div>
 
               <div className="row g-4">
                 <div className="col-md-6">
-                  <h6 className="mb-3 fw-semibold" style={{ color: '#64748b' }}>Top Categories</h6>
+                  <h6 className="mb-3 fw-semibold" style={{ color: '#64748b', fontSize: '0.95rem' }}>Top Categories</h6>
                   <ul className="list-unstyled mb-0">
                     {categoryHighlights.slice(0, 3).map(item => (
                       <li key={item.label} className="mb-3">
-                        <div className="d-flex justify-content-between">
-                          <span>{item.label}</span>
-                          <strong>₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>
+                        <div className="d-flex justify-content-between align-items-center mb-2">
+                          <span style={{ fontSize: '0.9rem', color: '#1e293b' }}>{item.label}</span>
+                          <strong style={{ fontSize: '0.95rem', color: '#1e293b' }}>₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>
                         </div>
-                        <div className="progress" style={{ height: '6px' }}>
+                        <div className="progress" style={{ height: '8px', borderRadius: '4px' }}>
                           <div className="progress-bar" style={{ width: `${(item.amount / metrics.totalSpend) * 100}%` }}></div>
                         </div>
                       </li>
@@ -264,15 +320,15 @@ export default function AnalyticsSection({
                   </ul>
                 </div>
                 <div className="col-md-6">
-                  <h6 className="mb-3 fw-semibold" style={{ color: '#64748b' }}>Top Payment Methods</h6>
+                  <h6 className="mb-3 fw-semibold" style={{ color: '#64748b', fontSize: '0.95rem' }}>Top Payment Methods</h6>
                   <ul className="list-unstyled mb-0">
                     {paymentHighlights.slice(0, 3).map(item => (
                       <li key={item.label} className="mb-3">
-                        <div className="d-flex justify-content-between">
-                          <span>{item.label}</span>
-                          <strong>₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>
+                        <div className="d-flex justify-content-between align-items-center mb-2">
+                          <span style={{ fontSize: '0.9rem', color: '#1e293b' }}>{item.label}</span>
+                          <strong style={{ fontSize: '0.95rem', color: '#1e293b' }}>₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>
                         </div>
-                        <div className="progress" style={{ height: '6px' }}>
+                        <div className="progress" style={{ height: '8px', borderRadius: '4px' }}>
                           <div className="progress-bar bg-success" style={{ width: `${(item.amount / metrics.totalSpend) * 100}%` }}></div>
                         </div>
                       </li>
@@ -329,6 +385,97 @@ export default function AnalyticsSection({
                     </div>
                   ))}
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* NEW: Advanced Insights Section */}
+      <div className="row g-4 mt-1">
+        <div className="col-lg-4">
+          <div className="card shadow glass-card h-100">
+            <div className="card-body">
+              <h5 className="mb-4 fw-bold" style={{ color: '#1e293b' }}>
+                <i className="bi bi-speedometer2 me-2" style={{ color: '#8b5cf6' }}></i>
+                Spending Velocity
+              </h5>
+              <div className="text-center mb-4">
+                <div className="display-4 fw-bold" style={{ color: '#6366f1' }}>
+                  {spendingVelocity.toFixed(1)}
+                </div>
+                <p className="text-muted mb-0">transactions per day</p>
+              </div>
+              <div className="border-top pt-3">
+                <div className="d-flex justify-content-between mb-2">
+                  <span className="text-muted">Total Transactions</span>
+                  <strong>{metrics.transactionCount}</strong>
+                </div>
+                <div className="d-flex justify-content-between mb-2">
+                  <span className="text-muted">Date Range</span>
+                  <strong>{dateRange} days</strong>
+                </div>
+                <div className="d-flex justify-content-between">
+                  <span className="text-muted">Avg per Week</span>
+                  <strong>{(spendingVelocity * 7).toFixed(1)}</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="col-lg-8">
+          <div className="card shadow glass-card h-100">
+            <div className="card-body">
+              <h5 className="mb-4 fw-bold" style={{ color: '#1e293b' }}>
+                <i className="bi bi-calendar-week me-2" style={{ color: '#10b981' }}></i>
+                Day of Week Analysis
+              </h5>
+              <div className="row g-3">
+                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, idx) => {
+                  const dayTransactions = relevantTransactions.filter(tx => {
+                    const txDay = new Date(tx.date).getDay();
+                    return txDay === (idx + 1) % 7;
+                  });
+                  const dayTotal = dayTransactions.reduce((sum, tx) => sum + Math.abs(tx.amount), 0);
+                  const maxDay = Math.max(...['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((_, i) => {
+                    const dt = relevantTransactions.filter(tx => new Date(tx.date).getDay() === (i + 1) % 7);
+                    return dt.reduce((sum, tx) => sum + Math.abs(tx.amount), 0);
+                  }));
+                  const percentage = maxDay > 0 ? (dayTotal / maxDay) * 100 : 0;
+
+                  return (
+                    <div key={day} className="col">
+                      <div className="text-center">
+                        <div className="mb-2" style={{ fontSize: '0.75rem', fontWeight: '600', color: '#64748b' }}>
+                          {day}
+                        </div>
+                        <div
+                          className="rounded"
+                          style={{
+                            height: '80px',
+                            background: `linear-gradient(to top, rgba(99, 102, 241, ${percentage / 100}) 0%, rgba(139, 92, 246, ${percentage / 150}) 100%)`,
+                            border: '1px solid rgba(99, 102, 241, 0.2)',
+                            display: 'flex',
+                            alignItems: 'flex-end',
+                            justifyContent: 'center',
+                            padding: '8px',
+                            transition: 'all 0.3s ease',
+                            cursor: 'pointer'
+                          }}
+                          title={`₹${dayTotal.toLocaleString('en-IN')} - ${dayTransactions.length} transactions`}
+                        >
+                          <span style={{ fontSize: '0.7rem', fontWeight: '700', color: percentage > 50 ? '#fff' : '#6366f1' }}>
+                            {dayTransactions.length}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="mt-3 text-center">
+                <small className="text-muted">Hover over bars to see transaction details</small>
               </div>
             </div>
           </div>
