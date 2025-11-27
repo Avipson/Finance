@@ -204,7 +204,7 @@ export default function AnalyticsSection({
               {showComparison ? 'Hide' : 'Show'} Comparison
             </button>
           </div>
-          <div className="row g-3 align-items-end">
+          <div className="row g-3 align-items-end analytics-filters">
             <div className="col-12 col-md-6 col-xl-3">
               <label className="fw-semibold text-uppercase text-muted d-block mb-2" style={{ fontSize: '0.75rem', letterSpacing: '0.5px' }}>Group by</label>
               <select

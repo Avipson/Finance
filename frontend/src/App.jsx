@@ -77,6 +77,7 @@ export default function App() {
   const insightsData = statementData?.insights || {};
   const insightPatterns = Array.isArray(insightsData.patterns) ? insightsData.patterns : [];
   const userDisplayName = authUser?.displayName || authUser?.email || '';
+  const userFirstName = userDisplayName ? userDisplayName.split(' ')[0] : 'User';
   const userInitial = userDisplayName ? userDisplayName.trim().charAt(0).toUpperCase() : 'U';
   const accountMenuRef = useRef(null);
 
@@ -444,70 +445,35 @@ export default function App() {
       <div className="container py-4" style={{ maxWidth: '1400px' }}>
 
         {/* Integrated Header with Navigation */}
-        <div className="mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3 mobile-header">
-          <div className="d-flex align-items-center gap-3">
-            <div
-              className="d-flex align-items-center justify-content-center"
-              style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-                boxShadow: '0 4px 12px rgba(99, 102, 241, 0.3)'
-              }}
-            >
-              <i className="bi bi-wallet2 fs-4 text-white"></i>
-            </div>
-            <h3
-              className="mb-0 fw-bold"
-              style={{
-                background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                backgroundClip: 'text',
-                fontSize: '28px',
-                letterSpacing: '-0.5px'
-              }}
-            >
-              Finance Tracker
-            </h3>
-          </div>
-
-          <div className="d-flex align-items-center gap-2 flex-wrap">
-            {/* Desktop Navigation Buttons - Hidden on Mobile */}
-            <div className="desktop-nav-buttons d-flex align-items-center gap-2 flex-wrap">
-              <button
-                className={`btn ${view === 'overview' ? 'btn-primary' : 'btn-outline-secondary'}`}
-                onClick={() => setView('overview')}
-                style={{ borderRadius: '10px', fontWeight: '600' }}
+        <div className="mb-4 mobile-header">
+          {/* Brand + Sign-in row */}
+          <div className="d-flex justify-content-between align-items-center gap-3 flex-wrap">
+            <div className="d-flex align-items-center gap-3">
+              <div
+                className="d-flex align-items-center justify-content-center"
+                style={{
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '12px',
+                  background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+                  boxShadow: '0 4px 12px rgba(99, 102, 241, 0.3)'
+                }}
               >
-                <i className="bi bi-grid-3x3-gap me-2"></i>
-                Overview
-              </button>
-              <button
-                className={`btn ${view === 'analytics' ? 'btn-primary' : 'btn-outline-secondary'}`}
-                onClick={() => setView('analytics')}
-                style={{ borderRadius: '10px', fontWeight: '600' }}
+                <i className="bi bi-wallet2 text-white"></i>
+              </div>
+              <h3
+                className="mb-0 fw-bold"
+                style={{
+                  background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+                  WebkitBackgroundClip: 'text',
+                  WebkitTextFillColor: 'transparent',
+                  backgroundClip: 'text',
+                  fontSize: '24px',
+                  letterSpacing: '-0.5px'
+                }}
               >
-                <i className="bi bi-graph-up me-2"></i>
-                Analytics
-              </button>
-              <button
-                className={`btn ${view === 'ledger' ? 'btn-primary' : 'btn-outline-secondary'}`}
-                onClick={() => setView('ledger')}
-                style={{ borderRadius: '10px', fontWeight: '600' }}
-              >
-                <i className="bi bi-columns-gap me-2"></i>
-                Transactions Board
-              </button>
-              <button
-                className={`btn ${view === 'statements' ? 'btn-primary' : 'btn-outline-secondary'}`}
-                onClick={() => setView('statements')}
-                style={{ borderRadius: '10px', fontWeight: '600' }}
-              >
-                <i className="bi bi-file-earmark-arrow-up me-2"></i>
-                Statements
-              </button>
+                Finance Tracker
+              </h3>
             </div>
 
             {firebaseEnabled && (
@@ -522,11 +488,11 @@ export default function App() {
                     onClick={() => setShowAccountMenu((prev) => !prev)}
                   >
                     <div className="user-profile-chip">
+                      <div className="user-profile-chip-name">
+                        {userFirstName}
+                      </div>
                       <div className="user-profile-chip-avatar">
                         {userInitial}
-                      </div>
-                      <div className="user-profile-chip-name">
-                        {userDisplayName || 'User'}
                       </div>
                     </div>
                     <i className={`bi ${showAccountMenu ? 'bi-chevron-up' : 'bi-chevron-down'} text-muted ms-1`}></i>
@@ -569,6 +535,42 @@ export default function App() {
                 </button>
               )
             )}
+          </div>
+
+          {/* Desktop Navigation Buttons - own row, hidden on mobile */}
+          <div className="desktop-nav-buttons d-flex align-items-center gap-2 flex-wrap mt-3">
+            <button
+              className={`btn ${view === 'overview' ? 'btn-primary' : 'btn-outline-secondary'}`}
+              onClick={() => setView('overview')}
+              style={{ borderRadius: '10px', fontWeight: '600' }}
+            >
+              <i className="bi bi-grid-3x3-gap me-2"></i>
+              Overview
+            </button>
+            <button
+              className={`btn ${view === 'analytics' ? 'btn-primary' : 'btn-outline-secondary'}`}
+              onClick={() => setView('analytics')}
+              style={{ borderRadius: '10px', fontWeight: '600' }}
+            >
+              <i className="bi bi-graph-up me-2"></i>
+              Analytics
+            </button>
+            <button
+              className={`btn ${view === 'ledger' ? 'btn-primary' : 'btn-outline-secondary'}`}
+              onClick={() => setView('ledger')}
+              style={{ borderRadius: '10px', fontWeight: '600' }}
+            >
+              <i className="bi bi-columns-gap me-2"></i>
+              Transactions Board
+            </button>
+            <button
+              className={`btn ${view === 'statements' ? 'btn-primary' : 'btn-outline-secondary'}`}
+              onClick={() => setView('statements')}
+              style={{ borderRadius: '10px', fontWeight: '600' }}
+            >
+              <i className="bi bi-file-earmark-arrow-up me-2"></i>
+              Statements
+            </button>
           </div>
         </div>
 
