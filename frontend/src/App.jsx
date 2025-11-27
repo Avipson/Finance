@@ -69,6 +69,7 @@ export default function App() {
   const [selectedYear, setSelectedYear] = useState('all');
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState('');
   const [showAccountMenu, setShowAccountMenu] = useState(false);
+  const [showMoreMobileTransactions, setShowMoreMobileTransactions] = useState(false);
   const transactionsList = Array.isArray(statementData?.transactions)
     ? statementData.transactions
     : [];
@@ -76,6 +77,7 @@ export default function App() {
   const insightsData = statementData?.insights || {};
   const insightPatterns = Array.isArray(insightsData.patterns) ? insightsData.patterns : [];
   const userDisplayName = authUser?.displayName || authUser?.email || '';
+  const userInitial = userDisplayName ? userDisplayName.trim().charAt(0).toUpperCase() : 'U';
   const accountMenuRef = useRef(null);
 
   const customCategories = useMemo(() => {
@@ -165,6 +167,12 @@ export default function App() {
       return dateB - dateA;
     });
   }, [transactions, normalizedSearch, accountsById]);
+
+  const MOBILE_RECENT_LIMIT = 15;
+  const hasMoreMobileTransactions = searchedTransactions.length > MOBILE_RECENT_LIMIT;
+  const mobileRecentTransactions = showMoreMobileTransactions
+    ? searchedTransactions
+    : searchedTransactions.slice(0, MOBILE_RECENT_LIMIT);
 
   const availableYears = useMemo(() => {
     const set = new Set();
@@ -506,26 +514,22 @@ export default function App() {
               authUser ? (
                 <div className="position-relative" ref={accountMenuRef}>
                   <button
-                    className="btn btn-light d-flex align-items-center gap-2 px-3 py-2 shadow-sm"
+                    className="btn btn-light d-flex align-items-center gap-2 px-2 py-2 shadow-sm"
                     type="button"
                     aria-haspopup="true"
                     aria-expanded={showAccountMenu}
                     style={{ borderRadius: '999px', border: '1px solid rgba(99,102,241,0.2)' }}
                     onClick={() => setShowAccountMenu((prev) => !prev)}
                   >
-                    <i className="bi bi-person-circle fs-5 text-secondary"></i>
-                    <span className="text-start">
-                      <span
-                        className="text-muted fw-semibold d-block"
-                        style={{ letterSpacing: '0.08em', fontSize: '0.8rem', lineHeight: 1 }}
-                      >
-                        SIGNED IN AS
-                      </span>
-                      <span className="fw-bold" style={{ color: '#1e293b', fontSize: '1rem' }}>
-                        {userDisplayName}
-                      </span>
-                    </span>
-                    <i className={`bi ${showAccountMenu ? 'bi-chevron-up' : 'bi-chevron-down'} text-muted`}></i>
+                    <div className="user-profile-chip">
+                      <div className="user-profile-chip-avatar">
+                        {userInitial}
+                      </div>
+                      <div className="user-profile-chip-name">
+                        {userDisplayName || 'User'}
+                      </div>
+                    </div>
+                    <i className={`bi ${showAccountMenu ? 'bi-chevron-up' : 'bi-chevron-down'} text-muted ms-1`}></i>
                   </button>
                   {showAccountMenu && (
                     <div
@@ -630,41 +634,117 @@ export default function App() {
                     today={today}
                   />
 
-                  <TransactionsTable
-                    transactions={searchedTransactions}
-                    accounts={accounts}
-                    paymentMethods={paymentMethods}
-                    onDelete={deleteTransactionById}
-                    title="Recent Transactions"
-                    statusTag={
-                      <span className="status-chip">
-                        <i className="bi bi-lightning-charge-fill me-2"></i>
-                        {searchedTransactions.length} showing
-                      </span>
-                    }
-                    toolbar={
-                      <div className="transactions-toolbar d-flex flex-column flex-lg-row gap-3">
-                        <div className="position-relative flex-grow-1">
-                          <i className="bi bi-search search-icon"></i>
-                          <input
-                            type="search"
-                            className="form-control search-control"
-                            placeholder="Search notes, categories, accounts..."
-                            value={transactionSearch}
-                            onChange={(e) => setTransactionSearch(e.target.value)}
-                          />
+                  <div className="desktop-only">
+                    <TransactionsTable
+                      transactions={searchedTransactions}
+                      accounts={accounts}
+                      paymentMethods={paymentMethods}
+                      onDelete={deleteTransactionById}
+                      title="Recent Transactions"
+                      statusTag={
+                        <span className="status-chip">
+                          <i className="bi bi-lightning-charge-fill me-2"></i>
+                          {searchedTransactions.length} showing
+                        </span>
+                      }
+                      toolbar={
+                        <div className="transactions-toolbar d-flex flex-column flex-lg-row gap-3">
+                          <div className="position-relative flex-grow-1">
+                            <i className="bi bi-search search-icon"></i>
+                            <input
+                              type="search"
+                              className="form-control search-control"
+                              placeholder="Search notes, categories, accounts..."
+                              value={transactionSearch}
+                              onChange={(e) => setTransactionSearch(e.target.value)}
+                            />
+                          </div>
+                          <button
+                            className="btn btn-outline-primary d-flex align-items-center justify-content-center gap-2"
+                            type="button"
+                            onClick={() => handleDownloadTransactions(searchedTransactions)}
+                          >
+                            <i className="bi bi-download"></i>
+                            Download Excel
+                          </button>
                         </div>
+                      }
+                    />
+                  </div>
+
+                  <div className="mobile-only mt-4">
+                    <div className="d-flex justify-content-between align-items-center mb-3">
+                      <h5 className="mb-0 fw-bold">Recent Transactions</h5>
+                      <span className="badge bg-primary">
+                        {searchedTransactions.length} total
+                      </span>
+                    </div>
+
+                    <div className="mb-3">
+                      <div className="position-relative">
+                        <i className="bi bi-search search-icon-overlay"></i>
+                        <input
+                          type="search"
+                          className="form-control search-input-with-icon"
+                          placeholder="Search notes, categories, accounts..."
+                          value={transactionSearch}
+                          onChange={(e) => setTransactionSearch(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="mobile-transaction-list">
+                      {searchedTransactions.length === 0 ? (
+                        <div className="text-center text-muted py-4">
+                          <i className="bi bi-receipt fs-1 d-block mb-2"></i>
+                          No transactions found
+                        </div>
+                      ) : (
+                        mobileRecentTransactions.map((tx) => (
+                          <div key={tx.id} className="mobile-transaction-card">
+                            <div className="mobile-transaction-card__header">
+                              <div>
+                                <div className="fw-semibold">
+                                  {tx.category || 'Uncategorised'}
+                                </div>
+                                <div className="small text-muted">
+                                  {tx.date ? new Date(tx.date).toLocaleDateString('en-IN') : ' '}{' '}
+                                  {accountsById.get(tx.account_id)?.name || 'Unknown account'}
+                                </div>
+                              </div>
+                              <div
+                                className={`mobile-transaction-card__amount ${
+                                  tx.amount >= 0 ? 'text-success' : 'text-danger'
+                                }`}
+                              >
+                                {tx.amount >= 0 ? '+' : '-'}{' '}
+                                {Math.abs(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                              </div>
+                            </div>
+                            {tx.note && (
+                              <div className="mobile-transaction-card__details">
+                                {tx.note}
+                              </div>
+                            )}
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    {hasMoreMobileTransactions && (
+                      <div className="text-center mt-2">
                         <button
-                          className="btn btn-outline-primary d-flex align-items-center justify-content-center gap-2"
                           type="button"
-                          onClick={() => handleDownloadTransactions(searchedTransactions)}
+                          className="btn btn-outline-primary btn-sm"
+                          onClick={() => setShowMoreMobileTransactions((prev) => !prev)}
                         >
-                          <i className="bi bi-download"></i>
-                          Download Excel
+                          {showMoreMobileTransactions
+                            ? 'Hide older transactions'
+                            : `View more (${searchedTransactions.length - MOBILE_RECENT_LIMIT} more)`}
                         </button>
                       </div>
-                    }
-                  />
+                    )}
+                  </div>
                 </>
               )}
 

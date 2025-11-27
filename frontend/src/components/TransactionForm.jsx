@@ -38,9 +38,9 @@ export default function TransactionForm({
 
           {/* Main Transaction Form - 2 Column Layout */}
           <form onSubmit={onSubmit}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px 0' }}>
+            <div className="transaction-form-grid">
               {/* Account */}
-              <div style={{ flex: '0 0 48%', maxWidth: '48%', paddingRight: '8px' }}>
+              <div className="transaction-form-col transaction-form-col--left">
                 <label className="form-label fw-semibold" style={{ color: '#1e293b' }}>
                   <i className="bi bi-bank me-2" style={{ color: '#6366f1' }}></i>Account
                 </label>
@@ -57,7 +57,7 @@ export default function TransactionForm({
               </div>
 
               {/* Amount */}
-              <div style={{ flex: '0 0 48%', maxWidth: '48%', paddingLeft: '8px' }}>
+              <div className="transaction-form-col transaction-form-col--right">
                 <label className="form-label fw-semibold" style={{ color: '#1e293b' }}>
                   <i className="bi bi-currency-rupee me-2" style={{ color: '#6366f1' }}></i>
                   Amount
@@ -98,7 +98,7 @@ export default function TransactionForm({
               </div>
 
               {/* Transaction Type */}
-              <div style={{ flex: '0 0 48%', maxWidth: '48%', paddingRight: '8px' }}>
+              <div className="transaction-form-col transaction-form-col--left">
                 <label className="form-label fw-semibold" style={{ color: '#1e293b' }}>
                   <i className="bi bi-arrow-left-right me-2" style={{ color: '#6366f1' }}></i>
                   Transaction Type
@@ -118,7 +118,7 @@ export default function TransactionForm({
               </div>
 
               {/* Payment Method */}
-              <div style={{ flex: '0 0 48%', maxWidth: '48%', paddingLeft: '8px' }}>
+              <div className="transaction-form-col transaction-form-col--right">
                 <label className="form-label fw-semibold" style={{ color: '#1e293b' }}>
                   <i className="bi bi-credit-card me-2" style={{ color: '#6366f1' }}></i>Payment Method
                 </label>
@@ -144,7 +144,7 @@ export default function TransactionForm({
               </div>
 
               {/* Date */}
-              <div style={{ flex: '0 0 48%', maxWidth: '48%', paddingRight: '8px' }}>
+              <div className="transaction-form-col transaction-form-col--left">
                 <label className="form-label fw-semibold" style={{ color: '#1e293b' }}>
                   <i className="bi bi-calendar me-2" style={{ color: '#6366f1' }}></i>Date
                 </label>
@@ -158,7 +158,7 @@ export default function TransactionForm({
               </div>
 
               {/* Category */}
-              <div style={{ flex: '0 0 48%', maxWidth: '48%', paddingLeft: '8px' }}>
+              <div className="transaction-form-col transaction-form-col--right">
                 <label className="form-label fw-semibold" style={{ color: '#1e293b' }}>
                   <i className="bi bi-tag me-2" style={{ color: '#6366f1' }}></i>Category
                 </label>

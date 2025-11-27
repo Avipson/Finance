@@ -499,6 +499,8 @@ th {
   transform: translateY(-50%);
   color: #94a3b8;
   pointer-events: none;
+  z-index: 5;
+  font-size: 0.9rem;
 }
 
 .status-chip {
@@ -510,6 +512,63 @@ th {
   font-weight: 600;
   color: #312e81;
   gap: 6px;
+}
+
+.user-profile-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 220px;
+}
+
+.user-profile-chip-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.user-profile-chip-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.transaction-form-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 0;
+}
+
+.transaction-form-col {
+  flex: 0 0 48%;
+  max-width: 48%;
+}
+
+.transaction-form-col--left {
+  padding-right: 8px;
+}
+
+.transaction-form-col--right {
+  padding-left: 8px;
+}
+
+.desktop-only {
+  display: block;
+}
+
+.mobile-only {
+  display: none;
 }
 
 .stat-grid {
@@ -900,6 +959,14 @@ th {
     width: 100%;
     justify-content: space-between !important;
   }
+
+  .desktop-only {
+    display: none !important;
+  }
+
+  .mobile-only {
+    display: block !important;
+  }
 }
 
 /* Mobile Container Adjustments */
@@ -960,6 +1027,20 @@ th {
     width: 100%;
     border-radius: 12px !important;
     justify-content: center;
+  }
+
+  .transaction-form-grid {
+    flex-direction: column !important;
+    gap: 16px !important;
+  }
+
+  .transaction-form-col,
+  .transaction-form-col--left,
+  .transaction-form-col--right {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
   }
 }
 
